@@ -57,16 +57,20 @@ class ShareActivityTest {
     private fun launch(intent: Intent): ShareActivity =
         Robolectric.buildActivity(ShareActivity::class.java, intent).setup().get()
 
+    private fun assertOpensLookup(activity: ShareActivity, expectedUrl: String) {
+        val started = shadowOf(activity).nextStartedActivity
+        assertNotNull(started)
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals(expectedUrl, started.dataString)
+    }
+
     @Test
     fun standardEntryUsesDefaultTargetAndHostedUrl() {
         val activity = launch(shareIntent("ShareLookupStandard"))
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
         assertTrue(activity.isFinishing)
     }
@@ -75,11 +79,9 @@ class ShareActivityTest {
     fun originalLanguagesEntryUsesAllDefaultVersions() {
         val activity = launch(shareIntent("ShareLookupOriginal"))
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@version=SBLG@version=THOT@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -98,11 +100,9 @@ class ShareActivityTest {
 
         val activity = launch(shareIntent("ShareLookupStandard", text = "Genesis 1:1-3"))
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://bible.example.org/step/?q=version=KJV@version=ESV@reference=Genesis%201%3A1-3&options=HX&display=COLUMN_COMPARE",
-            started.dataString,
         )
     }
 
@@ -112,11 +112,9 @@ class ShareActivityTest {
             shareIntent("ShareLookupStandard", text = "<b>John 3:16</b> and Romans 8:28"),
         )
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16%2CRomans%208%3A28&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -127,11 +125,9 @@ class ShareActivityTest {
 
         val activity = launch(intent)
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=Psalm%2023%3A1-6&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -140,7 +136,7 @@ class ShareActivityTest {
         val activity = launch(shareIntent("ShareLookupStandard", text = "Just a regular sentence."))
 
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertEquals(context.getString(R.string.no_reference), ShadowToast.getTextOfLatestToast())
+        assertEquals("No Bible reference found", ShadowToast.getTextOfLatestToast())
         assertTrue(activity.isFinishing)
     }
 
@@ -158,10 +154,12 @@ class ShareActivityTest {
         val unknown = launch(shareIntent("ShareLookupESV"))
         assertNull(shadowOf(unknown).nextStartedActivity)
         assertNull(ShadowToast.getTextOfLatestToast())
+        assertTrue(unknown.isFinishing)
 
         val missing = launch(shareIntent(alias = null))
         assertNull(shadowOf(missing).nextStartedActivity)
         assertNull(ShadowToast.getTextOfLatestToast())
+        assertTrue(missing.isFinishing)
     }
 
     @Test
@@ -169,12 +167,15 @@ class ShareActivityTest {
         val wrongAction = launch(shareIntent("ShareLookupStandard", action = Intent.ACTION_VIEW))
         assertNull(shadowOf(wrongAction).nextStartedActivity)
         assertNull(ShadowToast.getTextOfLatestToast())
+        assertTrue(wrongAction.isFinishing)
 
         val wrongType = launch(shareIntent("ShareLookupStandard", type = "image/png"))
         assertNull(shadowOf(wrongType).nextStartedActivity)
+        assertTrue(wrongType.isFinishing)
 
         val noType = launch(shareIntent("ShareLookupStandard", type = null))
         assertNull(shadowOf(noType).nextStartedActivity)
+        assertTrue(noType.isFinishing)
     }
 
     @Test
@@ -195,11 +196,22 @@ class ShareActivityTest {
 
         val activity = launch(intent)
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
+        )
+    }
+
+    @Test
+    fun readsCharSequenceHtmlExtraWhenPlainExtraIsAbsent() {
+        val intent = shareIntent("ShareLookupStandard", text = null)
+        intent.putExtra(Intent.EXTRA_HTML_TEXT, SpannedString("<b>John 3:16</b>"))
+
+        val activity = launch(intent)
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
         )
     }
 
@@ -207,11 +219,9 @@ class ShareActivityTest {
     fun lowercaseReferenceIsLookedUp() {
         val activity = launch(shareIntent("ShareLookupStandard", text = "read john 3:16 today"))
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=john%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -219,12 +229,42 @@ class ShareActivityTest {
     fun normalisesNonBreakingSpacesFromHtml() {
         val activity = launch(shareIntent("ShareLookupStandard", text = "<b>John&nbsp;3:16</b>"))
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
+    }
+
+    @Test
+    fun normalisesLineSeparatorFromHtml() {
+        val activity = launch(shareIntent("ShareLookupStandard", text = "John&#8232;3:16"))
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun normalisesParagraphSeparatorFromHtml() {
+        val activity = launch(shareIntent("ShareLookupStandard", text = "John&#8233;3:16"))
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun normalisesNelAndMongolianVowelSeparatorInPlainText() {
+        for (text in listOf("John\u00853:16", "John\u180E3:16")) {
+            val activity = launch(shareIntent("ShareLookupStandard", text = text))
+
+            assertOpensLookup(
+                activity,
+                "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+            )
+        }
     }
 
     @Test
@@ -235,11 +275,9 @@ class ShareActivityTest {
 
         val activity = launch(intent)
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -250,12 +288,50 @@ class ShareActivityTest {
 
         val activity = launch(intent)
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
+    }
+
+    @Test
+    fun textHtmlTypeIsAccepted() {
+        val activity = launch(
+            shareIntent("ShareLookupStandard", text = "<b>John 3:16</b>", type = "text/html"),
+        )
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun extraTextWinsOverHtmlAndClipData() {
+        val intent = shareIntent("ShareLookupStandard", text = "John 3:16")
+        intent.putExtra(Intent.EXTRA_HTML_TEXT, "Romans 8:28")
+        intent.clipData = ClipData.newPlainText("text", "Psalm 23:1-6")
+
+        val activity = launch(intent)
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun onlyFirstClipDataItemIsConsidered() {
+        val intent = shareIntent("ShareLookupStandard", text = null)
+        val clipData = ClipData.newPlainText("text", "Just a sentence.")
+        clipData.addItem(ClipData.Item("Romans 8:28"))
+        intent.clipData = clipData
+
+        val activity = launch(intent)
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("No Bible reference found", ShadowToast.getTextOfLatestToast())
+        assertTrue(activity.isFinishing)
     }
 
     @Test
@@ -265,11 +341,9 @@ class ShareActivityTest {
 
         val activity = launch(intent)
 
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull(started)
-        assertEquals(
+        assertOpensLookup(
+            activity,
             "https://www.stepbible.org/?q=version=ESV@reference=Psalm%2023%3A1-6&options=HVUG&display=INTERLEAVED",
-            started.dataString,
         )
     }
 
@@ -278,6 +352,6 @@ class ShareActivityTest {
         val activity = launch(shareIntent("ShareLookupStandard", text = ""))
 
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertEquals(context.getString(R.string.no_reference), ShadowToast.getTextOfLatestToast())
+        assertEquals("No Bible reference found", ShadowToast.getTextOfLatestToast())
     }
 }

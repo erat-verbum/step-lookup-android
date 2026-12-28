@@ -11,6 +11,7 @@ import androidx.test.uiautomator.Until
 import com.eratverbum.steplookup.settings.SettingsActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -66,21 +67,19 @@ class ShareE2ETest {
             val skipAccount = device.findObject(By.res("com.android.chrome", "signin_fre_dismiss_button"))
             if (skipAccount != null) {
                 skipAccount.click()
-                pause()
+                device.waitForIdle(500)
                 continue
             }
             val decline = device.findObject(By.res("com.android.chrome", "negative_button"))
             if (decline != null) {
                 decline.click()
-                pause()
+                device.waitForIdle(500)
                 continue
             }
-            pause()
+            device.waitForIdle(500)
         }
         assertTrue("Chrome did not reach its main UI", device.hasObject(By.res("com.android.chrome", "url_bar")))
     }
-
-    private fun pause() = Thread.sleep(500)
 
     @Test
     fun standardShareOpensLiveStepPageInDefaultBrowser() {
@@ -96,6 +95,10 @@ class ShareE2ETest {
             )
             assertNotNull("Browser URL bar should show the lookup URL", urlBar)
             val shown = urlBar.text.orEmpty()
+            assertTrue(
+                shown,
+                shown.contains("stepbible.org/?q=version=ESV@reference=John%203%3A16"),
+            )
             assertTrue(shown, shown.contains("options=HVUG&display=INTERLEAVED"))
             assertNotNull(
                 "Expected the live STEP Bible page to render",
@@ -120,6 +123,7 @@ class ShareE2ETest {
             )
             assertNotNull("Browser URL bar should show the original-languages lookup URL", urlBar)
             val shown = urlBar.text.orEmpty()
+            assertTrue(shown, shown.contains("stepbible.org/?q="))
             assertTrue(shown, shown.contains("version=ESV@version=SBLG@version=THOT@reference=john%203%3A16"))
             assertTrue(shown, shown.contains("options=HVUG&display=INTERLEAVED"))
         } finally {
@@ -131,8 +135,16 @@ class ShareE2ETest {
     fun noReferenceKeepsTheAppInTheForeground() {
         val scenario = shareFromSettings("ShareLookupStandard", "Just a sentence without a reference.")
         try {
-            Thread.sleep(1_500)
-            assertEquals(context.packageName, device.currentPackageName)
+            val appPackage = context.packageName
+            assertTrue(
+                "App should remain in the foreground",
+                device.wait(Until.hasObject(By.pkg(appPackage)), 5_000),
+            )
+            assertFalse(
+                "Default browser should not open when no reference is found",
+                device.wait(Until.hasObject(By.pkg("com.android.chrome")), 2_000),
+            )
+            assertEquals(appPackage, device.currentPackageName)
         } finally {
             scenario.close()
         }

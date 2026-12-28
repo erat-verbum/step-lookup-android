@@ -222,6 +222,17 @@ class StepServerValidatorTest {
     }
 
     @Test
+    fun redirectToFinalUrlWithFragmentIsRejected() {
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/step/#section"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(stepPage()))
+
+        assertEquals(
+            ServerCheckResult.Failure(HostedServerError.HTTP_ERROR),
+            validator.check(server.url("/").toString()),
+        )
+    }
+
+    @Test
     fun bodyAtLimitIsAccepted() {
         val marker = stepPage()
         val body = marker + "x".repeat((StepServerValidator.MAX_BODY_BYTES - marker.length).toInt())
@@ -296,6 +307,87 @@ class StepServerValidatorTest {
         ).forEach {
             assertFalse("[$it]", StepServerValidator.isStepServerPage(it))
         }
+    }
+
+    @Test
+    fun overallCallTimeoutSpansRedirects() {
+        val client = trustedClient.newBuilder()
+            .callTimeout(1, TimeUnit.SECONDS)
+            .build()
+        val localValidator = StepServerValidator(client)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.path == "/step/") {
+                    MockResponse()
+                        .setResponseCode(200)
+                        .setHeadersDelay(700, TimeUnit.MILLISECONDS)
+                        .setBody(stepPage())
+                } else {
+                    MockResponse()
+                        .setResponseCode(302)
+                        .setHeader("Location", "/step/")
+                        .setHeadersDelay(700, TimeUnit.MILLISECONDS)
+                }
+        }
+
+        val startNanos = System.nanoTime()
+        val result = localValidator.check(server.url("/").toString())
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)
+
+        assertEquals(ServerCheckResult.Failure(HostedServerError.UNREACHABLE), result)
+        assertTrue("elapsed=$elapsedMs ms", elapsedMs < 4_000)
+    }
+
+    @Test
+    fun unquotedMetaAttributesAreRecognised() {
+        assertTrue(
+            StepServerValidator.isStepServerPage("""<meta name=step.version content=26.12.3>"""),
+        )
+        assertTrue(
+            StepServerValidator.isStepServerPage(
+                """<meta content=26.12.3 name=STEP.VERSION/>""",
+            ),
+        )
+    }
+
+    @Test
+    fun metaLikeTagsAndCommentsAreNotRecognised() {
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                """<meta-data name="step.version" content="26.12.3">""",
+            ),
+        )
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                """<metadata name="step.version" content="26.12.3">""",
+            ),
+        )
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                """<!-- <meta name="step.version" content="26.12.3"> -->""",
+            ),
+        )
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                stepPage("""<!-- <meta name="step.version"> -->"""),
+            ),
+        )
+    }
+
+    @Test
+    fun malformedMetaTagsReturnFalseWithoutThrowing() {
+        assertFalse(StepServerValidator.isStepServerPage("<meta ".repeat(300)))
+        assertFalse(StepServerValidator.isStepServerPage("<meta " + "x".repeat(3000) + ">"))
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                "<meta ".repeat((StepServerValidator.MAX_BODY_BYTES / 6).toInt()),
+            ),
+        )
+        assertFalse(
+            StepServerValidator.isStepServerPage(
+                "<meta name=\"" + "x".repeat(StepServerValidator.MAX_BODY_BYTES.toInt()),
+            ),
+        )
     }
 
     @Test

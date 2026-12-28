@@ -30,7 +30,7 @@ class ShareActivity : Activity() {
         val targetId = ShareAliases.targetFor(this, intent.component?.className) ?: return
         if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
         val extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-        val extraHtml = intent.getStringExtra(Intent.EXTRA_HTML_TEXT)
+        val extraHtml = intent.getCharSequenceExtra(Intent.EXTRA_HTML_TEXT)?.toString()
         val clipItem = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
         val clipText = clipItem?.text?.toString()
         val clipHtml = clipItem?.htmlText
@@ -38,8 +38,10 @@ class ShareActivity : Activity() {
             .firstOrNull { !it.isNullOrEmpty() }
             ?: extraText ?: extraHtml ?: clipText ?: clipHtml
             ?: return
-        val plainText = Html.fromHtml(sharedText, Html.FROM_HTML_MODE_COMPACT).toString()
-            .replace(UNICODE_SPACES, " ")
+        val plainText = Html.fromHtml(
+            sharedText.replace(UNICODE_SPACES, " "),
+            Html.FROM_HTML_MODE_COMPACT,
+        ).toString().replace(UNICODE_SPACES, " ")
         val refs = extractBibleReference(plainText)
         if (refs.isEmpty()) {
             toast(R.string.no_reference)
@@ -64,7 +66,8 @@ class ShareActivity : Activity() {
     }
 
     companion object {
-        // Java/Kotlin \s matches ASCII whitespace only; normalize Unicode spaces (e.g. &nbsp;).
-        private val UNICODE_SPACES = Regex("[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]")
+        // Java/Kotlin \s matches ASCII whitespace only; normalize Unicode separators
+        // (e.g. &nbsp;, line/paragraph separators) and non-Z whitespace to ASCII space.
+        private val UNICODE_SPACES = Regex("[\\p{Z}\\u0085\\u180E]")
     }
 }

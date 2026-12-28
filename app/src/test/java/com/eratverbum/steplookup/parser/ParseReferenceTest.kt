@@ -358,4 +358,32 @@ class ParseReferenceTest {
         val parsed = parseReference(refs.joinToString(", "))
         assertEquals("John 1:1,2:12,3:18", parsed)
     }
+
+    // --- extractBibleReference: robustness and ordinal edge cases ---
+
+    @Test(timeout = 10_000)
+    fun extract_longMultiChapterInput_completes() {
+        val input = "John 1:1" + ";2:1".repeat(1000)
+        assertEquals(listOf(input), extractBibleReference(input))
+    }
+
+    @Test(timeout = 10_000)
+    fun extract_longNonReferencePrefix_returnsReference() {
+        val input = "a".repeat(30000) + " John 3:16"
+        assertEquals(listOf("John 3:16"), extractBibleReference(input))
+    }
+
+    @Test
+    fun extract_chapterFollowedByOrdinalSuffix() {
+        assertEquals(listOf("Psalm 24"), extractBibleReference("Psalm 24th"))
+        assertEquals(listOf("John 21"), extractBibleReference("John 21st"))
+        assertEquals(listOf("John 3"), extractBibleReference("John 3rd"))
+        assertEquals(listOf("John 3"), extractBibleReference("John 3RD"))
+    }
+
+    @Test
+    fun extract_lowercaseOrdinalContext() {
+        assertEquals(listOf("1st john 3:16"), extractBibleReference("read 1st john 3:16"))
+        assertEquals(listOf("2nd samuel 5:4"), extractBibleReference("read 2nd samuel 5:4"))
+    }
 }

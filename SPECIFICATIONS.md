@@ -21,7 +21,7 @@ Technical decisions behind [REQUIREMENTS.md](REQUIREMENTS.md). Each record says 
 
 ## D1 — Platform and app shell
 
-- Single Gradle module. Kotlin, Android Views, Material Components for standard controls and theming. No Compose, WebView, native code, or background services.
+- Single Gradle module. Kotlin, Android Views, Material Components for standard controls and theming. No Compose, WebView, native code, or background services. The Material 3 theme maps its primary/secondary palette and neutral surfaces/outlines to `step-bible-android`'s teal and grey palette (day/night variants), uses the darker primary variant for the status bar with light icons, and matches the launcher background to the primary colour.
 - `SettingsActivity` is the launcher activity and the only visible screen.
 - `ShareActivity` has no layout. It resolves the chosen alias, extracts the reference, builds the URL, opens the browser, and finishes.
 - Dependencies stay small: AndroidX + Material Components + OkHttp for validation. Unit tests use JUnit, Robolectric, OkHttp MockWebServer/TLS; emulator e2e tests use AndroidX Test, Espresso, and UiAutomator.
@@ -37,9 +37,9 @@ Technical decisions behind [REQUIREMENTS.md](REQUIREMENTS.md). Each record says 
   - reject query strings, fragments, and user info;
   - keep any path and ensure it ends with `/` so the lookup query appends cleanly.
 - Validation on Save:
-  - `GET` the normalised base address with OkHttp (connect/read timeout 10 s, overall call timeout 20 s), following up to 5 redirects only while every redirect target stays HTTPS;
+  - `GET` the normalised base address with OkHttp (connect/read timeout 10 s, overall call timeout 20 s shared across all redirect hops), following up to 5 redirects only while every redirect target stays HTTPS;
   - read at most 512 KiB of response body; larger bodies count as not a STEP server;
-  - accept when the response is HTTP 2xx and the HTML contains the STEP marker `<meta name="step.version" ...>` (case-insensitive name match);
+  - accept when the response is HTTP 2xx and the HTML contains the STEP marker `<meta name="step.version" ...>` (case-insensitive scan of real `<meta>` tags, accepting quoted or unquoted attribute values and ignoring HTML comments); timeouts map to the unreachable error;
   - otherwise show a specific inline error (invalid address, not HTTPS, unreachable, HTTP or redirect error, not a STEP server) and keep the previous address.
 - Save the **final validated base URL** (after any HTTPS redirects), normalised with a trailing slash, and update the field to it. A redirect whose final URL contains a query or fragment fails validation.
 - Save the address only after a successful check. The default reset does not need a network check.
@@ -84,17 +84,17 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
   - `ACTION_SEND`, category `DEFAULT`, MIME type `text/plain`;
   - its own fixed label resource;
   - `android:enabled="true"` by default.
-- `ShareActivity` has no intent filters of its own. Target identity comes from `intent.component?.className` ending in the alias class name; unknown or missing component finishes without opening a URL.
+- `ShareActivity` has no intent filters of its own. Target identity comes from `intent.component?.className` exactly matching `<packageName>` plus the alias class suffix; unknown or missing component finishes without opening a URL.
 - Intake extends `step-bible-android`'s share handler with safer text extraction:
   1. Require `ACTION_SEND` and `type?.startsWith("text/") == true`.
-  2. Read the first non-empty value among `EXTRA_TEXT` (as `CharSequence`), `EXTRA_HTML_TEXT`, the first clip-data item's text, and its `htmlText`. If no text value exists at all, finish silently; an explicitly empty text is processed as empty.
-  3. Reduce HTML with `Html.fromHtml(text, Html.FROM_HTML_MODE_COMPACT).toString()` and replace Unicode space characters (e.g. U+00A0 from `&nbsp;`) with ASCII spaces so parser `\s` patterns match.
+  2. Read the first non-empty value among `EXTRA_TEXT` (as `CharSequence`), `EXTRA_HTML_TEXT` (as `CharSequence`), the first clip-data item's text, and its `htmlText`. If no text value exists at all, finish silently; an explicitly empty text is processed as empty.
+  3. Replace Unicode space/separator characters (e.g. U+00A0 from `&nbsp;`, U+2028/U+2029 line/paragraph separators, U+0085) with ASCII spaces before and after reducing HTML with `Html.fromHtml(text, Html.FROM_HTML_MODE_COMPACT).toString()` so parser `\s` patterns match.
   4. Extract references and normalise them (D5). If no reference survives (including empty text), show `No Bible reference found` and finish.
 - No network calls and no UI in `ShareActivity` beyond toast messages.
 
 ## D5 — Reference parsing and URL generation
 
-- Port `extractBibleReference` and `parseReference` from `step-bible-android` (`MainActivity.kt`) into a dedicated parser file, preserving regexes and ordering except for one documented deviation: book names may begin with a lowercase letter as well as uppercase (`[A-Za-z][a-z]+`). Keep an attribution comment pointing at the source repository.
+- Port `extractBibleReference` and `parseReference` from `step-bible-android` (`MainActivity.kt`) into a dedicated parser file, preserving the reference grammar and normalisation ordering with these documented deviations: book names may begin with a lowercase letter as well as uppercase (`[A-Za-z][a-z]+`), and a word immediately before an ordinal-prefixed reference (`read 1st john 3:16`) is not matched as a chapter-only reference. Extraction uses a deterministic non-backtracking scanner (equivalent grammar, linear on untrusted shared text) instead of a backtracking regex; `parseReference` regexes are hoisted and reused. Keep an attribution comment pointing at the source repository.
 - Encode the combined reference equivalently to the original's `Uri.encode(parsed).replace("@", "%40")` (pure Kotlin encoder, kept in parity by test).
 - Build URLs with a pure function:
 
@@ -116,7 +116,7 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 ## D7 — Storage, privacy, permissions
 
 - `SharedPreferences` holds the hosted address and the two target configs. No secrets or sensitive data. `allowBackup="false"`, explicit `dataExtractionRules`/`fullBackupContent` exclude shared preferences from cloud backup and device transfer.
-- Permissions: `INTERNET` only. Cleartext traffic stays disabled (`usesCleartextTraffic="false"`).
+- Permissions: the source manifest declares `INTERNET` only (AndroidX Core merges its signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` into release builds). Cleartext traffic stays disabled (`usesCleartextTraffic="false"`).
 - Components: AndroidX (Core, AppCompat, Activity, Lifecycle), Material Components, OkHttp/Okio, and Kotlin stdlib (Apache-2.0). No analytics, telemetry, ads, or tracking SDKs.
 - README privacy summary: the only app-initiated request is the user-triggered validation `GET` to the configured server (which receives the request URL, IP address, and default OkHttp User-Agent). Shared text is processed locally; only the extracted reference is put in the URL handed to the browser, so the configured hosted page (and its cookies/third-party content, e.g. Google Analytics on `www.stepbible.org`) is governed by that site's policy. No accounts, ads, or analytics in the app.
 - Licensing: project `LICENSE` (BSD-3-Clause), `THIRD_PARTY_NOTICES.md`, SPDX/copyright headers on copied parser files, and an in-app Licenses & notices dialog (`res/raw/notices.txt`) reproduce the BSD-3 and Apache-2.0 notices for binary distribution.
@@ -124,19 +124,19 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 ## D8 — Verification
 
 - **Unit tests (JVM):**
-  - parser and extractor cases copied from `step-bible-android`'s `ParseReferenceTest.kt`, including its known limitations, updated for the deliberate lowercase book-name extension;
+  - parser and extractor cases copied from `step-bible-android`'s `ParseReferenceTest.kt`, including its known limitations, updated for the deliberate parser extensions (lowercase book names and ordinal-prefix handling) plus long-input/regression cases;
   - URL generation for default and custom versions, option flags, display modes, and reference encoding;
-  - base URL normalisation/rejection (including invalid ports) and STEP-marker/response validation with MockWebServer (redirects, cancellation, body limit, timeout);
+  - base URL normalisation/rejection (including invalid ports) and STEP-marker/response validation with MockWebServer (redirects including fragment final URLs, cancellation, body cap, overall timeout across redirects, meta-tag variants/comments/malformed input);
   - target defaults, validation, and option-flag serialisation.
-- **Robolectric tests:** Settings persistence/reset, persistence across recreation and pause, alias enable/disable sync, notices dialog, and `ShareActivity` target selection, `CharSequence`/HTML/clip-data intake (including `&nbsp;`), no-reference toast, and `ACTION_VIEW` URL.
+- **Robolectric tests:** Settings persistence/reset, persistence across recreation and pause, alias enable/disable sync, notices dialog (including dismissal on destroy), hosted URL IME Done, rotation/destroy cancellation and pending-URL restore, validator failure handling, and `ShareActivity` target selection, `CharSequence`/HTML/clip-data intake (including precedence, `&nbsp;`, Unicode separators, styled HTML extras), exact no-reference toast, and `ACTION_VIEW` URL.
 - **Live emulator e2e tests (`app/src/androidTest`, run with `./scripts/run-e2e.sh` or `./gradlew connectedDebugAndroidTest` on an API 34 `google_apis` emulator with Chrome):**
   - Settings defaults, insets applied to content, notices dialog content, disclaimer;
   - edits persist across Activity relaunch and real PackageManager share-alias enable/disable/query;
-  - live HTTPS validation of `https://www.stepbible.org/` (network), inline HTTP error, reset to defaults;
-  - both share aliases launch Chrome with the expected encoded lookup URL (and the live STEP page renders for `Lookup`);
+  - live HTTPS validation of `https://www.stepbible.org/` (network), inline non-HTTPS URL error, reset to defaults;
+  - both share aliases launch Chrome with the expected encoded lookup URL and host (and the live STEP page renders for `Lookup`);
   - no-reference share keeps the app foregrounded without opening a browser.
 - **Live checks performed during development (2026-12-27):** `www.stepbible.org` returned HTTP 200 with `<meta name="step.version" content="26.12.3">`; `HVUG` and `VUGH` lookup URLs returned the same John 3:16 page; Chrome loaded the shared lookup URL on the API 34 emulator. The bundled `step-web` 26.9.3 uses the same query parameters and marker.
-- **Release check:** `testDebugUnitTest` + `scripts/run-e2e.sh` + `assembleRelease` (debug-key signed APK) before attaching artifacts to a GitHub release.
+- **Release check:** `testDebugUnitTest` + `scripts/run-e2e.sh` + `lintDebug assembleRelease` (debug-key signed APK) before attaching artifacts to a GitHub release.
 
 ## Deferred
 

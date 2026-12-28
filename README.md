@@ -87,7 +87,7 @@ AVD_NAME=step_test_clean ./scripts/run-e2e.sh
 ./gradlew connectedDebugAndroidTest
 ```
 
-`scripts/run-e2e.sh` starts the AVD headless if no device is connected, waits for boot, disables
+`scripts/run-e2e.sh` starts the AVD headless if no emulator is connected, waits for boot, disables
 animations for reliable Espresso interaction, runs `connectedDebugAndroidTest`, and stops an
 emulator it started. The script expects `adb` on `PATH` and the emulator under `ANDROID_HOME`,
 `ANDROID_SDK_ROOT`, or `local.properties`.
@@ -103,7 +103,7 @@ avdmanager create avd -n step_test_clean -k "system-images;android-34;google_api
 Run everything together with:
 
 ```bash
-./gradlew testDebugUnitTest && ./scripts/run-e2e.sh
+./gradlew testDebugUnitTest lintDebug && ./scripts/run-e2e.sh
 ```
 
 ## Privacy
@@ -121,9 +121,10 @@ Run everything together with:
 
 ## Known limitations
 
-- Reference parsing follows `step-bible-android` with one extension for lowercase book names:
+- Reference parsing follows `step-bible-android` with deliberate extensions for lowercase book
+  names and ordinal-prefixed references (`read 1st john 3:16` -> `1st john 3:16`):
   - book names must be ASCII letters; capitalized or lowercase names work (`John 3:16`, `john 3:16`), while non-English names are not found;
-  - some ordinary words followed by numbers can be treated as references;
+  - some ordinary words followed by numbers can be treated as references (for example `read 1 john 3:16` can match `read 1`);
   - version prefixes such as `KJV John 3:16` are preserved as part of the reference and sent as-is;
   - multi-word book names are not specially handled.
 - Version IDs are syntax-checked (letters, digits, `.`, `_`, `-`) but not checked against the
@@ -134,10 +135,10 @@ Run everything together with:
   within the first 512 KiB. It does not guarantee that lookup queries, versions, or options work
   on a custom server. Servers behind bot protection, authentication, or with self-signed
   certificates may fail validation. Redirects are followed (up to 5, HTTPS only) and the final
-  validated base URL is saved.
+  validated base URL is saved; validation has a 20 s overall call timeout across redirects.
 - Sharing requires plain, styled, or HTML text in `EXTRA_TEXT`/`EXTRA_HTML_TEXT` or the first
-  clip-data item. HTML non-breaking and other Unicode spaces are normalised before parsing.
-  Empty shared text shows `No Bible reference found`; absent text finishes silently.
+  clip-data item. HTML non-breaking and other Unicode spaces/separators are normalised before
+  parsing. Empty shared text shows `No Bible reference found`; absent text finishes silently.
 - No embedded browser or offline STEP data: the device needs a browser and internet access for
   the default hosted server.
 - Not submitted to Google Play; no production signing, Play listing, or Play-specific target API

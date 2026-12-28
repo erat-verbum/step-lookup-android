@@ -1,9 +1,40 @@
 <resources>
-    <style name="Theme.StepLookup" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.StepLookup.Base" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/teal_primary</item>
+        <item name="colorPrimaryVariant">@color/teal_primary_variant</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/teal_primary_variant</item>
+        <item name="colorOnPrimaryContainer">@android:color/white</item>
+        <item name="colorSecondary">@color/teal_secondary</item>
+        <item name="colorSecondaryVariant">@color/teal_secondary_variant</item>
+        <item name="colorOnSecondary">@android:color/black</item>
+        <item name="colorSecondaryContainer">@color/teal_secondary_variant</item>
+        <item name="colorOnSecondaryContainer">@android:color/white</item>
+        <item name="colorTertiary">@color/teal_secondary_variant</item>
+        <item name="colorOnTertiary">@android:color/white</item>
+        <item name="colorTertiaryContainer">@color/teal_secondary_variant</item>
+        <item name="colorOnTertiaryContainer">@android:color/white</item>
+        <item name="android:colorBackground">@color/neutral_surface</item>
+        <item name="colorSurface">@color/neutral_surface</item>
+        <item name="colorOnSurface">@color/neutral_on_surface</item>
+        <item name="colorOnBackground">@color/neutral_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/neutral_on_surface_variant</item>
+        <item name="colorSurfaceVariant">@color/neutral_panel</item>
+        <item name="colorSurfaceBright">@color/neutral_surface_bright</item>
+        <item name="colorSurfaceDim">@color/neutral_surface_dim</item>
+        <item name="colorSurfaceContainerLowest">@color/neutral_surface</item>
+        <item name="colorSurfaceContainerLow">@color/neutral_panel</item>
+        <item name="colorSurfaceContainer">@color/neutral_panel</item>
+        <item name="colorSurfaceContainerHigh">@color/neutral_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/neutral_panel</item>
+        <item name="colorOutline">@color/neutral_outline</item>
+        <item name="colorOutlineVariant">@color/neutral_stroke</item>
+        <item name="android:statusBarColor">@color/teal_primary_variant</item>
+    </style>
+
+    <style name="Theme.StepLookup" parent="Theme.StepLookup.Base" />
 
     <style name="Theme.StepLookup.Share" parent="android:Theme.Translucent.NoTitleBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowNoTitle">true</item>
         <item name="android:backgroundDimEnabled">false</item>
     </style>
 </resources>

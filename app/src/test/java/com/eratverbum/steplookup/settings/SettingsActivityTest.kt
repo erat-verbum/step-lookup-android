@@ -40,7 +40,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowToast
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -79,14 +79,12 @@ class SettingsActivityTest {
         fakeValidator = FakeValidator()
         SettingsActivity.validatorFactory = { fakeValidator }
         SettingsActivity.validationExecutorFactory = { Executor { it.run() } }
-        ShadowToast.reset()
     }
 
     @After
     fun tearDown() {
         SettingsActivity.validatorFactory = originalValidatorFactory
         SettingsActivity.validationExecutorFactory = originalExecutorFactory
-        ShadowToast.reset()
     }
 
     private fun launch(): SettingsActivity =
@@ -126,12 +124,44 @@ class SettingsActivityTest {
         return boxes[OptionFlag.entries.indexOf(flag)]
     }
 
+    private fun hostedInput(activity: SettingsActivity): TextInputEditText =
+        activity.findViewById(R.id.hosted_url_input)
+
+    private fun hostedLayout(activity: SettingsActivity): TextInputLayout =
+        activity.findViewById(R.id.hosted_url_layout)
+
+    private fun saveHostedButton(activity: SettingsActivity): MaterialButton =
+        activity.findViewById(R.id.save_hosted_url)
+
     private fun idleMainLooper() {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
     private fun componentState(id: TargetId): Int =
         context.packageManager.getComponentEnabledSetting(ShareAliases.componentName(context, id))
+
+    @Test
+    fun themeUsesStepBibleTealPalette() {
+        val activity = launch()
+        val attrs = intArrayOf(
+            com.google.android.material.R.attr.colorPrimary,
+            com.google.android.material.R.attr.colorSecondary,
+            com.google.android.material.R.attr.colorSurface,
+            com.google.android.material.R.attr.colorOnSurface,
+            android.R.attr.statusBarColor,
+        )
+        val theme = activity.theme
+        val styled = theme.obtainStyledAttributes(attrs)
+        try {
+            assertEquals(context.getColor(R.color.teal_primary), styled.getColor(0, 0))
+            assertEquals(context.getColor(R.color.teal_secondary), styled.getColor(1, 0))
+            assertEquals(context.getColor(R.color.neutral_surface), styled.getColor(2, 0))
+            assertEquals(context.getColor(R.color.neutral_on_surface), styled.getColor(3, 0))
+            assertEquals(context.getColor(R.color.teal_primary_variant), styled.getColor(4, 0))
+        } finally {
+            styled.recycle()
+        }
+    }
 
     @Test
     fun defaultsAreShownWithSpecifiedLabels() {
@@ -425,6 +455,33 @@ class SettingsActivityTest {
     }
 
     @Test
+    fun validatorExceptionShowsUnreachableAndResetsState() {
+        SettingsActivity.validatorFactory = {
+            object : ServerValidator {
+                override fun check(baseUrl: String): ServerCheckResult = error("unexpected")
+                override fun cancel() = Unit
+            }
+        }
+        val activity = launch()
+        val input = hostedInput(activity)
+        val layout = hostedLayout(activity)
+
+        input.setText("https://bible.example.org/")
+        saveHostedButton(activity).performClick()
+        idleMainLooper()
+
+        assertEquals(context.getString(R.string.error_unreachable), layout.error?.toString())
+        assertEquals(DEFAULT_HOSTED_URL, store.hostedUrl())
+        assertEquals("https://bible.example.org/", input.text.toString())
+        assertTrue(saveHostedButton(activity).isEnabled)
+        assertTrue(input.isEnabled)
+        assertEquals(
+            View.GONE,
+            activity.findViewById<CircularProgressIndicator>(R.id.validation_progress).visibility,
+        )
+    }
+
+    @Test
     fun checkingStateIsShownWhileValidationRuns() {
         val queued = mutableListOf<Runnable>()
         SettingsActivity.validationExecutorFactory = { Executor { queued.add(it) } }
@@ -456,13 +513,45 @@ class SettingsActivityTest {
     }
 
     @Test
+    fun hostedUrlImeDoneTriggersValidation() {
+        val queued = mutableListOf<Runnable>()
+        SettingsActivity.validationExecutorFactory = { Executor { queued.add(it) } }
+        val activity = launch()
+        val input = hostedInput(activity)
+        val layout = hostedLayout(activity)
+
+        input.setText("https://bible.example.org")
+        input.onEditorAction(EditorInfo.IME_ACTION_DONE)
+
+        assertEquals(1, queued.size)
+        assertEquals(
+            View.VISIBLE,
+            activity.findViewById<CircularProgressIndicator>(R.id.validation_progress).visibility,
+        )
+        assertFalse(saveHostedButton(activity).isEnabled)
+        assertFalse(input.isEnabled)
+
+        queued.removeAt(0).run()
+        idleMainLooper()
+
+        assertEquals(listOf("https://bible.example.org/"), fakeValidator.checkedUrls)
+        assertEquals("https://bible.example.org/", store.hostedUrl())
+        assertEquals("https://bible.example.org/", input.text.toString())
+        assertNull(layout.error)
+        assertTrue(saveHostedButton(activity).isEnabled)
+        assertTrue(input.isEnabled)
+    }
+
+    @Test
     fun rotationRestartsInFlightValidation() {
         val queued = mutableListOf<Runnable>()
         SettingsActivity.validationExecutorFactory = { Executor { queued.add(it) } }
+        val validators = mutableListOf<FakeValidator>()
+        SettingsActivity.validatorFactory = { FakeValidator().also { validators.add(it) } }
         val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
         val first = controller.get()
-        first.findViewById<TextInputEditText>(R.id.hosted_url_input).setText("https://bible.example.org")
-        first.findViewById<MaterialButton>(R.id.save_hosted_url).performClick()
+        hostedInput(first).setText("https://bible.example.org")
+        saveHostedButton(first).performClick()
         assertEquals(1, queued.size)
         assertEquals(
             View.VISIBLE,
@@ -471,26 +560,31 @@ class SettingsActivityTest {
 
         controller.recreate()
         val second = controller.get()
+        val oldValidator = validators[0]
+        val newValidator = validators[1]
 
+        assertEquals(1, oldValidator.cancelCount)
         assertEquals(2, queued.size)
+        val input = hostedInput(second)
         val progress = second.findViewById<CircularProgressIndicator>(R.id.validation_progress)
         val status = second.findViewById<TextView>(R.id.validation_status)
         assertEquals(View.VISIBLE, progress.visibility)
         assertEquals(View.VISIBLE, status.visibility)
         assertEquals(context.getString(R.string.checking_server), status.text.toString())
-        assertFalse(second.findViewById<MaterialButton>(R.id.save_hosted_url).isEnabled)
+        assertFalse(saveHostedButton(second).isEnabled)
+        assertEquals("https://bible.example.org/", input.text.toString())
 
         queued.removeAt(0).run()
         idleMainLooper()
         assertEquals(DEFAULT_HOSTED_URL, store.hostedUrl())
+        assertEquals("https://bible.example.org/", input.text.toString())
+        assertTrue(newValidator.checkedUrls.isEmpty())
 
         queued.removeAt(0).run()
         idleMainLooper()
+        assertEquals(listOf("https://bible.example.org/"), newValidator.checkedUrls)
         assertEquals("https://bible.example.org/", store.hostedUrl())
-        assertEquals(
-            "https://bible.example.org/",
-            second.findViewById<TextInputEditText>(R.id.hosted_url_input).text.toString(),
-        )
+        assertEquals("https://bible.example.org/", input.text.toString())
         assertEquals(View.GONE, progress.visibility)
     }
 
@@ -608,6 +702,37 @@ class SettingsActivityTest {
         assertTrue(message.contains("BSD 3-Clause"))
         assertTrue(message.contains("Apache License"))
         dialog.dismiss()
+    }
+
+    @Test
+    fun destroyDuringValidationCancelsValidatorAndIgnoresResult() {
+        val queued = mutableListOf<Runnable>()
+        SettingsActivity.validationExecutorFactory = { Executor { queued.add(it) } }
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val activity = controller.get()
+        hostedInput(activity).setText("https://bible.example.org/")
+        saveHostedButton(activity).performClick()
+        assertEquals(1, queued.size)
+
+        controller.destroy()
+
+        assertEquals(1, fakeValidator.cancelCount)
+        queued.removeAt(0).run()
+        idleMainLooper()
+        assertEquals(DEFAULT_HOSTED_URL, store.hostedUrl())
+    }
+
+    @Test
+    fun destroyDismissesNoticesDialog() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<MaterialButton>(R.id.open_notices).performClick()
+        val dialog = ShadowDialog.getLatestDialog()
+        assertTrue(dialog.isShowing)
+
+        controller.destroy()
+
+        assertFalse(dialog.isShowing)
     }
 
     @Test

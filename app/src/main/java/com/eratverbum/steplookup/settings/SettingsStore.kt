@@ -29,26 +29,26 @@ class SettingsStore private constructor(private val prefs: SharedPreferences) {
 
     fun target(id: TargetId): LookupTarget {
         val defaults = id.defaultTarget()
-        val prefix = "target_${id.prefKey}_"
-        val enabled = prefs.getBoolean(prefix + "enabled", defaults.enabled)
-        val versions = parseVersions(prefs.getString(prefix + "versions", null).orEmpty())
+        val enabled = prefs.getBoolean(targetKey(id, KEY_ENABLED), defaults.enabled)
+        val versions = parseVersions(prefs.getString(targetKey(id, KEY_VERSIONS), null).orEmpty())
             ?: defaults.versions
-        val optionsRaw = prefs.getString(prefix + "options", null)
+        val optionsRaw = prefs.getString(targetKey(id, KEY_OPTIONS), null)
         val options = if (optionsRaw == null) defaults.options else parseOptions(optionsRaw)
-        val displayMode = DisplayMode.fromCode(prefs.getString(prefix + "display", null))
+        val displayMode = DisplayMode.fromCode(prefs.getString(targetKey(id, KEY_DISPLAY), null))
             ?: defaults.displayMode
         return LookupTarget(enabled, versions, options, displayMode)
     }
 
     fun saveTarget(id: TargetId, target: LookupTarget) {
-        val prefix = "target_${id.prefKey}_"
         prefs.edit()
-            .putBoolean(prefix + "enabled", target.enabled)
-            .putString(prefix + "versions", serializeVersions(target.versions))
-            .putString(prefix + "options", serializeOptions(target.options))
-            .putString(prefix + "display", target.displayMode.code)
+            .putBoolean(targetKey(id, KEY_ENABLED), target.enabled)
+            .putString(targetKey(id, KEY_VERSIONS), serializeVersions(target.versions))
+            .putString(targetKey(id, KEY_OPTIONS), serializeOptions(target.options))
+            .putString(targetKey(id, KEY_DISPLAY), target.displayMode.code)
             .commit()
     }
+
+    private fun targetKey(id: TargetId, suffix: String) = "target_${id.prefKey}_$suffix"
 
     fun resetToDefaults() {
         prefs.edit().clear().commit()
@@ -57,6 +57,10 @@ class SettingsStore private constructor(private val prefs: SharedPreferences) {
     companion object {
         const val PREFS_NAME = "settings"
         private const val KEY_HOSTED_URL = "hosted_url"
+        private const val KEY_ENABLED = "enabled"
+        private const val KEY_VERSIONS = "versions"
+        private const val KEY_OPTIONS = "options"
+        private const val KEY_DISPLAY = "display"
 
         fun from(context: Context): SettingsStore =
             SettingsStore(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))

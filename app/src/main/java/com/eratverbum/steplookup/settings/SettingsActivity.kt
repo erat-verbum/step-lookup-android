@@ -48,7 +48,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var hostedLayout: TextInputLayout
     private lateinit var hostedInput: TextInputEditText
     private lateinit var saveHostedButton: MaterialButton
-    private lateinit var resetButton: MaterialButton
     private lateinit var progress: CircularProgressIndicator
     private lateinit var status: TextView
     private lateinit var validationExecutor: Executor
@@ -59,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
     private var pendingValidationUrl: String? = null
     private var validationToken = 0
     private var validator: ServerValidator? = null
+    private var noticesDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +72,7 @@ class SettingsActivity : AppCompatActivity() {
         hostedLayout = findViewById(R.id.hosted_url_layout)
         hostedInput = findViewById(R.id.hosted_url_input)
         saveHostedButton = findViewById(R.id.save_hosted_url)
-        resetButton = findViewById(R.id.reset_defaults)
+        val resetButton = findViewById<MaterialButton>(R.id.reset_defaults)
         progress = findViewById(R.id.validation_progress)
         status = findViewById(R.id.validation_status)
 
@@ -111,10 +111,15 @@ class SettingsActivity : AppCompatActivity() {
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
         val pending = savedInstanceState.getString(KEY_PENDING_VALIDATION_URL) ?: return
-        if (!validating) startValidation(pending)
+        if (!validating) {
+            hostedInput.setText(pending)
+            startValidation(pending)
+        }
     }
 
     override fun onDestroy() {
+        noticesDialog?.dismiss()
+        noticesDialog = null
         validationToken++
         pendingValidationUrl = null
         validator?.cancel()
@@ -133,7 +138,8 @@ class SettingsActivity : AppCompatActivity() {
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         WindowCompat.getInsetsController(window, root).apply {
-            isAppearanceLightStatusBars = !dark
+            // The status bar uses the dark teal primary variant in both modes, so keep light icons.
+            isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = !dark
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -168,17 +174,9 @@ class SettingsActivity : AppCompatActivity() {
         enabled.contentDescription = describe(targetLabel, R.string.target_enabled)
         versionsInput.contentDescription = describe(targetLabel, R.string.versions_hint)
         versionsSave.contentDescription = describe(targetLabel, R.string.save_versions)
-        val radioLabels = mapOf(
-            R.id.mode_interleaved to R.string.display_interleaved,
-            R.id.mode_interleaved_compare to R.string.display_interleaved_compare,
-            R.id.mode_interlinear to R.string.display_interlinear,
-            R.id.mode_column to R.string.display_column,
-            R.id.mode_column_compare to R.string.display_column_compare,
-        )
-        for (index in 0 until displayGroup.childCount) {
-            val radio = displayGroup.getChildAt(index) as RadioButton
-            val labelRes = radioLabels[radio.id] ?: continue
-            radio.contentDescription = describe(targetLabel, labelRes)
+        for (option in displayModeRadios) {
+            val radio = displayGroup.findViewById<RadioButton>(option.radioId)
+            radio.contentDescription = describe(targetLabel, option.labelRes)
         }
 
         enabled.setOnCheckedChangeListener { _, isChecked ->
@@ -305,7 +303,8 @@ class SettingsActivity : AppCompatActivity() {
         val activeValidator = createValidator()
         validator = activeValidator
         validationExecutor.execute {
-            val result = activeValidator.check(normalizedUrl)
+            val result = runCatching { activeValidator.check(normalizedUrl) }
+                .getOrElse { ServerCheckResult.Failure(HostedServerError.UNREACHABLE) }
             runOnUiThread {
                 if (token != validationToken || isDestroyed) return@runOnUiThread
                 validator = null
@@ -352,12 +351,16 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showNotices() {
+        if (noticesDialog?.isShowing == true) return
         val text = resources.openRawResource(R.raw.notices).bufferedReader().use { it.readText() }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.notices_title)
             .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .create()
+        dialog.setOnDismissListener { noticesDialog = null }
+        noticesDialog = dialog
+        dialog.show()
     }
 
     private fun createValidator(): ServerValidator =
@@ -369,22 +372,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun describe(targetLabel: String, @StringRes labelRes: Int): String =
         getString(R.string.control_description, targetLabel, getString(labelRes))
 
-    private fun displayModeForRadio(checkedId: Int): DisplayMode? = when (checkedId) {
-        R.id.mode_interleaved -> DisplayMode.INTERLEAVED
-        R.id.mode_interleaved_compare -> DisplayMode.INTERLEAVED_COMPARE
-        R.id.mode_interlinear -> DisplayMode.INTERLINEAR
-        R.id.mode_column -> DisplayMode.COLUMN
-        R.id.mode_column_compare -> DisplayMode.COLUMN_COMPARE
-        else -> null
-    }
+    private fun displayModeForRadio(checkedId: Int): DisplayMode? =
+        displayModeRadios.firstOrNull { it.radioId == checkedId }?.mode
 
-    private fun radioForDisplayMode(mode: DisplayMode): Int = when (mode) {
-        DisplayMode.INTERLEAVED -> R.id.mode_interleaved
-        DisplayMode.INTERLEAVED_COMPARE -> R.id.mode_interleaved_compare
-        DisplayMode.INTERLINEAR -> R.id.mode_interlinear
-        DisplayMode.COLUMN -> R.id.mode_column
-        DisplayMode.COLUMN_COMPARE -> R.id.mode_column_compare
-    }
+    private fun radioForDisplayMode(mode: DisplayMode): Int =
+        displayModeRadios.first { it.mode == mode }.radioId
 
     @StringRes
     private fun errorMessage(error: HostedServerError): Int = when (error) {
@@ -410,8 +402,30 @@ class SettingsActivity : AppCompatActivity() {
         val options: List<Pair<OptionFlag, MaterialCheckBox>>,
     )
 
+    private data class DisplayModeRadio(
+        val radioId: Int,
+        val mode: DisplayMode,
+        @StringRes val labelRes: Int,
+    )
+
     companion object {
         private const val KEY_PENDING_VALIDATION_URL = "pending_validation_url"
+
+        private val displayModeRadios = listOf(
+            DisplayModeRadio(R.id.mode_interleaved, DisplayMode.INTERLEAVED, R.string.display_interleaved),
+            DisplayModeRadio(
+                R.id.mode_interleaved_compare,
+                DisplayMode.INTERLEAVED_COMPARE,
+                R.string.display_interleaved_compare,
+            ),
+            DisplayModeRadio(R.id.mode_interlinear, DisplayMode.INTERLINEAR, R.string.display_interlinear),
+            DisplayModeRadio(R.id.mode_column, DisplayMode.COLUMN, R.string.display_column),
+            DisplayModeRadio(
+                R.id.mode_column_compare,
+                DisplayMode.COLUMN_COMPARE,
+                R.string.display_column_compare,
+            ),
+        )
 
         // Test seams; only consulted in debug builds (see createValidator/createExecutor).
         @Volatile

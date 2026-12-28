@@ -23,7 +23,7 @@ fun encodeReference(reference: String): String {
             encoded.append(HEX[value and 0x0F])
         }
     }
-    return encoded.toString().replace("@", "%40")
+    return encoded.toString()
 }
 
 /**

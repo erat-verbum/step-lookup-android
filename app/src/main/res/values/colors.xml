@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1F5F8B</color>
+    <!-- Palette shared with step-bible-android. -->
+    <color name="teal_primary">#FF1F768F</color>
+    <color name="teal_primary_variant">#FF13596D</color>
+    <color name="teal_secondary">#FF03DAC5</color>
+    <color name="teal_secondary_variant">#FF018786</color>
+    <color name="neutral_surface">#FFFFFFFF</color>
+    <color name="neutral_panel">#FFF5F5F5</color>
+    <color name="neutral_stroke">#FFCCCCCC</color>
+    <color name="neutral_on_surface">#FF000000</color>
+    <color name="neutral_on_surface_variant">#CC333333</color>
+    <color name="neutral_outline">#CC333333</color>
+    <color name="neutral_surface_bright">#FFFFFFFF</color>
+    <color name="neutral_surface_dim">#FFF5F5F5</color>
+    <color name="ic_launcher_background">#FF1F768F</color>
 </resources>

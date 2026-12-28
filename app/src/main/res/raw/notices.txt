@@ -10,9 +10,9 @@ step-bible-android — BSD 3-Clause License
 Portions of this app are derived from step-bible-android
 (https://github.com/erat-verbum/step-bible-android), specifically the reference
 extraction/parsing functions in MainActivity.kt and the parser test cases in
-ParseReferenceTest.kt (with a documented extension accepting lowercase book
-names). Query and display-option semantics were informed by the bundled STEP
-web UI.
+ParseReferenceTest.kt (with documented extensions for lowercase book names and
+ordinal-prefix handling, and a non-backtracking extraction scanner). Query and
+display-option semantics were informed by the bundled STEP web UI.
 
 step-bible-android is licensed under the BSD 3-Clause License:
 
