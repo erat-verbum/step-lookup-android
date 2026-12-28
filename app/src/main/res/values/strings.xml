@@ -1,0 +1,64 @@
+<resources>
+    <string name="app_name">STEP Lookup</string>
+
+    <!-- Share-sheet labels (fixed; activity aliases cannot be renamed at runtime). -->
+    <string name="lookup_standard">Lookup</string>
+    <string name="lookup_original">Lookup in Original Languages</string>
+
+    <!-- Settings screen -->
+    <string name="hosted_section_title">Hosted STEP server</string>
+    <string name="hosted_url_hint">Server address</string>
+    <string name="save">Save</string>
+    <string name="reset_defaults">Reset to defaults</string>
+    <string name="checking_server">Checking server…</string>
+    <string name="target_enabled">Show in share sheet</string>
+    <string name="versions_hint">Versions (in order)</string>
+    <string name="versions_helper">Comma-separated STEP version IDs; the first is the master version.</string>
+    <string name="save_versions">Save versions</string>
+    <string name="display_mode_title">Display mode</string>
+    <string name="display_options_title">Display options</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="control_description">%1$s: %2$s</string>
+    <string name="notices_button">Licenses &amp; notices</string>
+    <string name="notices_title">Licenses &amp; notices</string>
+    <string name="unofficial_disclaimer">Unofficial app. Not affiliated with or endorsed by STEPBible.org or Tyndale House.</string>
+
+    <string name="display_interleaved">Interleaved</string>
+    <string name="display_interleaved_compare">Interleaved with comparison</string>
+    <string name="display_interlinear">Interlinear</string>
+    <string name="display_column">Column</string>
+    <string name="display_column_compare">Column with comparison</string>
+
+    <string name="option_headings">Headings</string>
+    <string name="option_verse_numbers">Verse numbers</string>
+    <string name="option_extended_reference">Extended reference</string>
+    <string name="option_separate_lines">Separate lines</string>
+    <string name="option_red_letter">Red letter</string>
+    <string name="option_notes">Notes</string>
+    <string name="option_english_vocabulary">English vocabulary</string>
+    <string name="option_greek_vocabulary">Greek vocabulary</string>
+    <string name="option_transliteration">Transliteration</string>
+    <string name="option_spanish_vocabulary">Spanish vocabulary</string>
+    <string name="option_chinese_vocabulary">Chinese vocabulary</string>
+    <string name="option_grammar">Grammar</string>
+    <string name="option_original_language_transliteration">Original-language transliteration</string>
+    <string name="option_divide_hebrew">Divide Hebrew</string>
+    <string name="option_greek_accents">Greek accents/pointing</string>
+    <string name="option_hebrew_vowels">Hebrew vowels</string>
+    <string name="option_include_hebrew_pointing">Include Hebrew pointing</string>
+
+    <!-- Messages -->
+    <string name="no_reference">No Bible reference found</string>
+    <string name="no_browser">No browser available</string>
+    <string name="error_invalid_versions">Enter one or more comma-separated versions using letters, digits, \".\", \"_\" or \"-\".</string>
+    <string name="error_invalid_url">Enter a valid https:// server address.</string>
+    <string name="error_not_https">Only https:// addresses are allowed.</string>
+    <string name="error_has_query">The server address cannot include a query string.</string>
+    <string name="error_has_fragment">The server address cannot include a fragment.</string>
+    <string name="error_has_user_info">The server address cannot include a username or password.</string>
+    <string name="error_unreachable">Could not reach the server.</string>
+    <string name="error_insecure_redirect">The server redirected to a non-HTTPS address.</string>
+    <string name="error_too_many_redirects">The server redirected too many times.</string>
+    <string name="error_http">The server returned an error response.</string>
+    <string name="error_not_step_server">That address does not look like a STEP Bible server.</string>
+</resources>

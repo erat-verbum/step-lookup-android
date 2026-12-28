@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.StepLookup" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <style name="Theme.StepLookup.Share" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>
