@@ -94,7 +94,7 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 
 ## D5 — Reference parsing and URL generation
 
-- Port `extractBibleReference` and `parseReference` verbatim from `step-bible-android` (`MainActivity.kt`) into a dedicated parser file, preserving regexes and ordering. Keep an attribution comment pointing at the source repository.
+- Port `extractBibleReference` and `parseReference` from `step-bible-android` (`MainActivity.kt`) into a dedicated parser file, preserving regexes and ordering except for one documented deviation: book names may begin with a lowercase letter as well as uppercase (`[A-Za-z][a-z]+`). Keep an attribution comment pointing at the source repository.
 - Encode the combined reference equivalently to the original's `Uri.encode(parsed).replace("@", "%40")` (pure Kotlin encoder, kept in parity by test).
 - Build URLs with a pure function:
 
@@ -124,7 +124,7 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 ## D8 — Verification
 
 - **Unit tests (JVM):**
-  - parser and extractor cases copied from `step-bible-android`'s `ParseReferenceTest.kt`, including its known limitations;
+  - parser and extractor cases copied from `step-bible-android`'s `ParseReferenceTest.kt`, including its known limitations, updated for the deliberate lowercase book-name extension;
   - URL generation for default and custom versions, option flags, display modes, and reference encoding;
   - base URL normalisation/rejection (including invalid ports) and STEP-marker/response validation with MockWebServer (redirects, cancellation, body limit, timeout);
   - target defaults, validation, and option-flag serialisation.

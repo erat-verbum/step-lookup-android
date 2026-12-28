@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Portions Copyright (c) 2024, Erat Verbum (step-bible-android)
-// Parser and extractor cases copied verbatim from step-bible-android for parity:
+// Parser and extractor cases copied from step-bible-android for parity:
 // https://github.com/erat-verbum/step-bible-android (app/src/test/java/com/eratverbum/stepbible/ParseReferenceTest.kt).
-// See THIRD_PARTY_NOTICES.md.
+// Deliberate deviation: lowercase book names are accepted. See THIRD_PARTY_NOTICES.md.
 package com.eratverbum.steplookup.parser
 
 import org.junit.Assert.assertEquals
@@ -212,8 +212,20 @@ class ParseReferenceTest {
     }
 
     @Test
-    fun extract_lowercaseBookName_returnsEmptyList() {
-        assertEquals(emptyList<String>(), extractBibleReference("john 3:16"))
+    fun extract_lowercaseBookName_isRecognised() {
+        assertEquals(listOf("john 3:16"), extractBibleReference("john 3:16"))
+        assertEquals(listOf("1 john 3:16"), extractBibleReference("1 john 3:16"))
+        assertEquals(listOf("2nd samuel 5:4"), extractBibleReference("2nd samuel 5:4"))
+        assertEquals(listOf("psalm 23"), extractBibleReference("psalm 23"))
+        assertEquals(listOf("gen. 1:1"), extractBibleReference("gen. 1:1"))
+        assertEquals(
+            listOf("romans 8:28", "1 corinthians 13:4"),
+            extractBibleReference("romans 8:28, 1 corinthians 13:4"),
+        )
+        assertEquals(
+            listOf("john 3:16"),
+            extractBibleReference("I just read john 3:16 and it was amazing!"),
+        )
     }
 
     // --- extractBibleReference: multi-reference cases ---
@@ -329,6 +341,13 @@ class ParseReferenceTest {
         val combined = refs.joinToString(", ")
         val parsed = parseReference(combined)
         assertEquals("Deut 10:14,1 Chron 29:11,Job 41:11", parsed)
+    }
+
+    @Test
+    fun extractAndParse_lowercasePipeline() {
+        val refs = extractBibleReference("read 1st john 3:16 today")
+        assertEquals(listOf("1st john 3:16"), refs)
+        assertEquals("1 john 3:16", parseReference(refs.joinToString(", ")))
     }
 
     @Test

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Portions Copyright (c) 2024, Erat Verbum (step-bible-android)
-// Copied verbatim from step-bible-android:
+// Ported from step-bible-android:
 // https://github.com/erat-verbum/step-bible-android (app/src/main/java/com/eratverbum/stepbible/MainActivity.kt).
-// Keep in parity with that project. See THIRD_PARTY_NOTICES.md.
+// Deliberate deviation: book names may begin with a lowercase letter as well as uppercase.
+// Otherwise keep in parity with that project. See THIRD_PARTY_NOTICES.md.
 
 package com.eratverbum.steplookup.parser
 
@@ -11,7 +12,7 @@ internal fun extractBibleReference(text: String): List<String> {
     t = t.replace(Regex("https?://\\S+"), " ")
     t = t.replace(Regex("[\"'`\u201C\u201D\u2018\u2019]"), " ")
     t = t.replace(Regex("\\s+"), " ").trim()
-    val regex = Regex("(?:\\d+(?:\\s*(?:st|nd|rd|th))?\\s+)?[A-Z][a-z]+\\.?\\s*\\d+(?::\\d+(?:[-–—,]\\d+)*(?:;\\d+(?::\\d+(?:[-–—,]\\d+)*)?)*)?")
+    val regex = Regex("(?:\\d+(?:\\s*(?:st|nd|rd|th))?\\s+)?[A-Za-z][a-z]+\\.?\\s*\\d+(?!\\s*(?:st|nd|rd|th)\\b)(?::\\d+(?:[-–—,]\\d+)*(?:;\\d+(?::\\d+(?:[-–—,]\\d+)*)?)*)?")
     return regex.findAll(t).map { it.value }.toList()
 }
 

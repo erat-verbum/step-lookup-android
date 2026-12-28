@@ -121,9 +121,9 @@ Run everything together with:
 
 ## Known limitations
 
-- Reference parsing intentionally matches `step-bible-android`:
-  - book names must be ASCII and capitalized (`john 3:16` and non-English names are not found);
-  - some ordinary title-case words followed by numbers can be treated as references;
+- Reference parsing follows `step-bible-android` with one extension for lowercase book names:
+  - book names must be ASCII letters; capitalized or lowercase names work (`John 3:16`, `john 3:16`), while non-English names are not found;
+  - some ordinary words followed by numbers can be treated as references;
   - version prefixes such as `KJV John 3:16` are preserved as part of the reference and sent as-is;
   - multi-word book names are not specially handled.
 - Version IDs are syntax-checked (letters, digits, `.`, `_`, `-`) but not checked against the

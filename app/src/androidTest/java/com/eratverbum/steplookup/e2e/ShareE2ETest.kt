@@ -108,7 +108,7 @@ class ShareE2ETest {
 
     @Test
     fun originalLanguagesShareOpensUrlWithAllVersions() {
-        val scenario = shareFromSettings("ShareLookupOriginal", "John 3:16")
+        val scenario = shareFromSettings("ShareLookupOriginal", "john 3:16")
         try {
             dismissChromeFirstRunIfNeeded()
 
@@ -120,7 +120,7 @@ class ShareE2ETest {
             )
             assertNotNull("Browser URL bar should show the original-languages lookup URL", urlBar)
             val shown = urlBar.text.orEmpty()
-            assertTrue(shown, shown.contains("version=ESV@version=SBLG@version=THOT@reference=John%203%3A16"))
+            assertTrue(shown, shown.contains("version=ESV@version=SBLG@version=THOT@reference=john%203%3A16"))
             assertTrue(shown, shown.contains("options=HVUG&display=INTERLEAVED"))
         } finally {
             scenario.close()

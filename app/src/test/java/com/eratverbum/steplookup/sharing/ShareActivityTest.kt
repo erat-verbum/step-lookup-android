@@ -204,6 +204,18 @@ class ShareActivityTest {
     }
 
     @Test
+    fun lowercaseReferenceIsLookedUp() {
+        val activity = launch(shareIntent("ShareLookupStandard", text = "read john 3:16 today"))
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertNotNull(started)
+        assertEquals(
+            "https://www.stepbible.org/?q=version=ESV@reference=john%203%3A16&options=HVUG&display=INTERLEAVED",
+            started.dataString,
+        )
+    }
+
+    @Test
     fun normalisesNonBreakingSpacesFromHtml() {
         val activity = launch(shareIntent("ShareLookupStandard", text = "<b>John&nbsp;3:16</b>"))
 

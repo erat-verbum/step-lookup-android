@@ -39,7 +39,7 @@
 ### Sharing and lookup
 
 - **R8 — Share intake.** A lookup entry accepts one shared text item (`ACTION_SEND`, `text/plain`), from plain/styled text or HTML in `EXTRA_TEXT`, `EXTRA_HTML_TEXT`, or a single clip-data item. HTML is reduced to plain text and Unicode spaces (such as `&nbsp;`) are normalised before lookup. The app shows no input screen; it builds the URL and opens the browser.
-- **R9 — Reference extraction and parsing.** Finding and normalising Bible references uses the same rules as `step-bible-android`: remove URLs and quotes, extract references, combine them, and normalise punctuation, ordinals, ranges, and separators. Existing behaviour and known limitations are preserved deliberately.
+- **R9 — Reference extraction and parsing.** Finding and normalising Bible references uses the same rules as `step-bible-android` with one deliberate extension: book names may begin with lowercase letters as well as uppercase. Remove URLs and quotes, extract references, combine them, and normalise punctuation, ordinals, ranges, and separators. Other existing behaviour and known limitations are preserved deliberately.
 - **R10 — Hosted page URL.** The app builds the STEP web URL from the configured hosted address and the selected target using the same query parameters and reference encoding as `step-bible-android` (`q=version=...@reference=...`, `options=...`, `display=...`). The defaults reproduce the two `step-bible-android` lookups on the hosted site.
 - **R11 — Open in default browser.** The page opens directly in the phone's external default browser. The app does not embed a browser or WebView. If no browser can open the link, show a short message.
 - **R12 — No reference.** If shared text contains no usable Bible reference, show the message `No Bible reference found` and do not open the browser.
@@ -53,7 +53,7 @@
 
 ## Known limitations
 
-- **Reference parsing parity:** book names must be ASCII and begin with an uppercase letter followed by lowercase letters; lowercase and non-English names are not found. Version prefixes such as `KJV John 3:16` are preserved and sent as-is. Some title-case words followed by numbers can match as chapter-only references, and multi-word book names are not handled specially.
+- **Reference parsing:** book names must be ASCII letters; capitalized and all-lowercase names both work (`John 3:16`, `john 3:16`), but non-English names are not found. Version prefixes such as `KJV John 3:16` are preserved and sent as-is. Some words followed by numbers can match as chapter-only references, and multi-word book names are not handled specially.
 - **Versions:** version IDs are syntax-checked (`[A-Za-z0-9._-]+`) but not checked against the chosen server; unavailable versions are reported by the server page in the browser.
 - **Display options:** all 17 STEP option flags are offered; whether an option changes the page depends on the selected versions and the server's STEP build.
 - **Server validation:** checks HTTPS, up to 5 HTTPS redirects, 2xx status, a 512 KiB response cap, timeouts, and the STEP meta marker. Servers behind bot protection, authentication, custom certificates, or unusual redirects may fail; after redirects the final validated base URL is saved. Validation does not verify that lookup queries or options render.
