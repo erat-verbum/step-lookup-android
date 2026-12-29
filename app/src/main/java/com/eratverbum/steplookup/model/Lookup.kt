@@ -50,11 +50,22 @@ data class LookupTarget(
 /** The two fixed share-sheet entries. Labels and aliases are declared in the manifest. */
 enum class TargetId(
     val prefKey: String,
-    val aliasSuffix: String,
+    val shareAliasSuffix: String,
+    val processAliasSuffix: String,
     @StringRes val labelRes: Int,
 ) {
-    STANDARD("standard", ".ShareLookupStandard", AppR.string.lookup_standard),
-    ORIGINAL("original", ".ShareLookupOriginal", AppR.string.lookup_original),
+    STANDARD(
+        "standard",
+        ".ShareLookupStandard",
+        ".ProcessLookupStandard",
+        AppR.string.lookup_standard,
+    ),
+    ORIGINAL(
+        "original",
+        ".ShareLookupOriginal",
+        ".ProcessLookupOriginal",
+        AppR.string.lookup_original,
+    ),
 }
 
 val DEFAULT_OPTIONS: Set<OptionFlag> = setOf(OptionFlag.H, OptionFlag.V, OptionFlag.U, OptionFlag.G)

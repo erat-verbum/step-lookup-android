@@ -54,6 +54,18 @@ class ShareActivityTest {
         return intent
     }
 
+    private fun processTextIntent(
+        alias: String?,
+        text: CharSequence? = "John 3:16",
+    ): Intent {
+        val intent = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        if (text != null) intent.putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+        if (alias != null) {
+            intent.component = ComponentName(context.packageName, "${context.packageName}.$alias")
+        }
+        return intent
+    }
+
     private fun launch(intent: Intent): ShareActivity =
         Robolectric.buildActivity(ShareActivity::class.java, intent).setup().get()
 
@@ -353,5 +365,56 @@ class ShareActivityTest {
 
         assertNull(shadowOf(activity).nextStartedActivity)
         assertEquals("No Bible reference found", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun processTextStandardEntryUsesDefaultTargetAndHostedUrl() {
+        val activity = launch(processTextIntent("ProcessLookupStandard"))
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun processTextOriginalEntryUsesAllDefaultVersions() {
+        val activity = launch(processTextIntent("ProcessLookupOriginal"))
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@version=SBLG@version=THOT@reference=John%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun processTextReadsStyledCharSequenceSelection() {
+        val activity = launch(
+            processTextIntent("ProcessLookupStandard", SpannedString("read john 3:16")),
+        )
+
+        assertOpensLookup(
+            activity,
+            "https://www.stepbible.org/?q=version=ESV@reference=john%203%3A16&options=HVUG&display=INTERLEAVED",
+        )
+    }
+
+    @Test
+    fun processTextEmptySelectionShowsNoReference() {
+        val activity = launch(processTextIntent("ProcessLookupStandard", text = ""))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("No Bible reference found", ShadowToast.getTextOfLatestToast())
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun processTextMissingSelectionFinishesSilently() {
+        val activity = launch(processTextIntent("ProcessLookupStandard", text = null))
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertNull(ShadowToast.getTextOfLatestToast())
+        assertTrue(activity.isFinishing)
     }
 }

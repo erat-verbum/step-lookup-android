@@ -34,7 +34,7 @@ class ShareAliasesTest {
     }
 
     @Test
-    fun resolvesOnlyTheTwoDeclaredAliases() {
+    fun resolvesDeclaredShareAndProcessTextAliases() {
         val prefix = context.packageName
         assertEquals(
             TargetId.STANDARD,
@@ -44,8 +44,17 @@ class ShareAliasesTest {
             TargetId.ORIGINAL,
             ShareAliases.targetFor(context, "$prefix.ShareLookupOriginal"),
         )
+        assertEquals(
+            TargetId.STANDARD,
+            ShareAliases.targetFor(context, "$prefix.ProcessLookupStandard"),
+        )
+        assertEquals(
+            TargetId.ORIGINAL,
+            ShareAliases.targetFor(context, "$prefix.ProcessLookupOriginal"),
+        )
         assertNull(ShareAliases.targetFor(context, "$prefix.sharing.ShareActivity"))
         assertNull(ShareAliases.targetFor(context, "com.example.ShareLookupStandard"))
+        assertNull(ShareAliases.targetFor(context, "com.example.ProcessLookupStandard"))
         assertNull(ShareAliases.targetFor(context, null))
     }
 
@@ -66,11 +75,11 @@ class ShareAliasesTest {
     fun manifestDeclaresTwoExportedFixedShareEntries() {
         val packageManager = context.packageManager
         val standard = packageManager.getActivityInfo(
-            ShareAliases.componentName(context, TargetId.STANDARD),
+            ShareAliases.shareComponentName(context, TargetId.STANDARD),
             0,
         )
         val original = packageManager.getActivityInfo(
-            ShareAliases.componentName(context, TargetId.ORIGINAL),
+            ShareAliases.shareComponentName(context, TargetId.ORIGINAL),
             0,
         )
 
@@ -97,44 +106,93 @@ class ShareAliasesTest {
     }
 
     @Test
-    fun syncDisablesAndReenablesAliasComponents() {
+    fun manifestDeclaresTwoExportedFixedProcessTextEntries() {
         val packageManager = context.packageManager
-        val standardComponent = ShareAliases.componentName(context, TargetId.STANDARD)
-        val originalComponent = ShareAliases.componentName(context, TargetId.ORIGINAL)
-
-        store.saveTarget(TargetId.STANDARD, store.target(TargetId.STANDARD).copy(enabled = false))
-        ShareAliases.sync(context, store)
-
-        assertEquals(
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            packageManager.getComponentEnabledSetting(standardComponent),
+        val standard = packageManager.getActivityInfo(
+            ShareAliases.processTextComponentName(context, TargetId.STANDARD),
+            0,
         )
-        assertEquals(
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-            packageManager.getComponentEnabledSetting(originalComponent),
+        val original = packageManager.getActivityInfo(
+            ShareAliases.processTextComponentName(context, TargetId.ORIGINAL),
+            0,
         )
 
-        store.saveTarget(TargetId.STANDARD, store.target(TargetId.STANDARD).copy(enabled = true))
-        ShareAliases.sync(context, store)
+        assertEquals(R.string.lookup_standard, standard.labelRes)
+        assertEquals(R.string.lookup_original_short, original.labelRes)
+        assertEquals("Lookup", context.getString(standard.labelRes))
+        assertEquals("Lookup OL", context.getString(original.labelRes))
+        assertTrue(standard.exported)
+        assertTrue(original.exported)
+        assertEquals("${context.packageName}.sharing.ShareActivity", standard.targetActivity)
+        assertEquals("${context.packageName}.sharing.ShareActivity", original.targetActivity)
 
+        val processIntent = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        val resolved = packageManager.queryIntentActivities(processIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.name }
+            .filter { it.startsWith(context.packageName) }
         assertEquals(
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-            packageManager.getComponentEnabledSetting(standardComponent),
+            listOf(
+                "${context.packageName}.ProcessLookupStandard",
+                "${context.packageName}.ProcessLookupOriginal",
+            ).sorted(),
+            resolved.sorted(),
         )
     }
 
     @Test
-    fun disabledEntryIsRemovedFromShareSheetQueries() {
+    fun syncDisablesAndReenablesShareAndProcessTextAliasComponents() {
         val packageManager = context.packageManager
-        val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain")
+        val standardShare = ShareAliases.shareComponentName(context, TargetId.STANDARD)
+        val standardProcess = ShareAliases.processTextComponentName(context, TargetId.STANDARD)
+        val originalShare = ShareAliases.shareComponentName(context, TargetId.ORIGINAL)
+        val originalProcess = ShareAliases.processTextComponentName(context, TargetId.ORIGINAL)
+
+        store.saveTarget(TargetId.STANDARD, store.target(TargetId.STANDARD).copy(enabled = false))
+        ShareAliases.sync(context, store)
+
+        for (component in listOf(standardShare, standardProcess)) {
+            assertEquals(
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(component),
+            )
+        }
+        for (component in listOf(originalShare, originalProcess)) {
+            assertEquals(
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                packageManager.getComponentEnabledSetting(component),
+            )
+        }
+
+        store.saveTarget(TargetId.STANDARD, store.target(TargetId.STANDARD).copy(enabled = true))
+        ShareAliases.sync(context, store)
+
+        for (component in listOf(standardShare, standardProcess)) {
+            assertEquals(
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                packageManager.getComponentEnabledSetting(component),
+            )
+        }
+    }
+
+    @Test
+    fun disabledEntryIsRemovedFromShareAndProcessTextQueries() {
+        val packageManager = context.packageManager
 
         store.saveTarget(TargetId.ORIGINAL, TargetId.ORIGINAL.defaultTarget().copy(enabled = false))
         ShareAliases.sync(context, store)
 
-        val resolved = packageManager.queryIntentActivities(sendIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain")
+        val resolvedShare = packageManager.queryIntentActivities(sendIntent, PackageManager.MATCH_DEFAULT_ONLY)
             .map { it.activityInfo.name }
             .filter { it.startsWith(context.packageName) }
-        assertTrue("${context.packageName}.ShareLookupStandard" in resolved)
-        assertFalse("${context.packageName}.ShareLookupOriginal" in resolved)
+        assertTrue("${context.packageName}.ShareLookupStandard" in resolvedShare)
+        assertFalse("${context.packageName}.ShareLookupOriginal" in resolvedShare)
+
+        val processIntent = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        val resolvedProcess = packageManager.queryIntentActivities(processIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.name }
+            .filter { it.startsWith(context.packageName) }
+        assertTrue("${context.packageName}.ProcessLookupStandard" in resolvedProcess)
+        assertFalse("${context.packageName}.ProcessLookupOriginal" in resolvedProcess)
     }
 }

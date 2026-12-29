@@ -9,11 +9,11 @@ Technical decisions behind [REQUIREMENTS.md](REQUIREMENTS.md). Each record says 
 | Platform | Android 10+ (API 29+), Kotlin, Android Views (no Compose) |
 | Identity | App name `STEP Lookup`; application ID `com.eratverbum.steplookup` |
 | Build | Single Gradle module; compile/target SDK 34; Java 17 |
-| App shell | `SettingsActivity` (launcher) and headless `ShareActivity` behind two activity aliases; edge-to-edge insets applied to the settings content |
+| App shell | `SettingsActivity` (launcher) and headless `ShareActivity` behind two share-sheet aliases and two Process text aliases; edge-to-edge insets applied to the settings content |
 | Release | Source and sideloadable APK on GitHub; release build signed with the local debug key (no Play Store or production signing) |
 | Hosted page | Default `https://www.stepbible.org/`; user-configurable HTTPS URL, validated by base-page STEP meta tag |
 | Lookup targets | Two fixed entries with editable versions, display-option flags, and display mode |
-| Share intake | `ACTION_SEND` + `text/plain` only, one text/HTML item; Unicode spaces normalised |
+| Share intake | `ACTION_SEND` + `text/plain` (one text/HTML item) or `ACTION_PROCESS_TEXT` selected text; Unicode spaces normalised |
 | URL handling | Same parsing and query format as `step-bible-android`; opened with `Intent.ACTION_VIEW` |
 | Storage | Private `SharedPreferences` with backup/device-transfer excluded; no accounts or tokens |
 | Network | Only a `GET` to validate a new hosted address (OkHttp) |
@@ -47,12 +47,12 @@ Technical decisions behind [REQUIREMENTS.md](REQUIREMENTS.md). Each record says 
 
 ## D3 — Lookup targets and settings
 
-Two targets with fixed IDs and fixed share-sheet labels:
+Two targets with fixed IDs, fixed share-sheet labels, and fixed Process text labels:
 
-| ID | Share-sheet label (string resource) | Default versions | Default flags | Display | Alias class |
-| --- | --- | --- | --- | --- | --- |
-| `standard` | `Lookup` (`lookup_standard`) | `ESV` | `H`, `V`, `U`, `G` | `INTERLEAVED` | `.ShareLookupStandard` |
-| `original` | `Lookup in Original Languages` (`lookup_original`) | `ESV`, `SBLG`, `THOT` | `H`, `V`, `U`, `G` | `INTERLEAVED` | `.ShareLookupOriginal` |
+| ID | Share-sheet label (string resource) | Process text label (string resource) | Default versions | Default flags | Display | Aliases (SEND / PROCESS_TEXT) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `standard` | `Lookup` (`lookup_standard`) | `Lookup` (`lookup_standard`) | `ESV` | `H`, `V`, `U`, `G` | `INTERLEAVED` | `.ShareLookupStandard` / `.ProcessLookupStandard` |
+| `original` | `Lookup in Original Languages` (`lookup_original`) | `Lookup OL` (`lookup_original_short`) | `ESV`, `SBLG`, `THOT` | `H`, `V`, `U`, `G` | `INTERLEAVED` | `.ShareLookupOriginal` / `.ProcessLookupOriginal` |
 
 Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMode`.
 
@@ -74,21 +74,18 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 - **Display modes:** `INTERLEAVED`, `INTERLEAVED_COMPARE`, `INTERLINEAR`, `COLUMN`, `COLUMN_COMPARE` (labels: Interleaved, Interleaved with comparison, Interlinear, Column, Column with comparison).
 - **Serialisation:** option flags become the `options` value by joining selected codes in canonical order `H, V, X, L, R, N, E, A, T, B, Z, M, O, D, U, G, P`. STEP checks for each letter's presence, so order is irrelevant; this yields `HVUG` for both default targets (the original app writes `VUGH` for `standard` and `HVUG` for `original`; a live check confirmed both return the same hosted page for `John 3:16`).
 - **Saving:** enabled toggles, option toggles, and display-mode changes save immediately to `SharedPreferences`. Valid version edits save on the card's Save versions button, the keyboard Done action, when the field loses focus, or when the screen pauses; invalid edits are not saved. Missing preferences fall back to the defaults above.
-- **Alias sync:** on app start and after each enabled toggle, set each alias's component state to `DEFAULT` when enabled or `DISABLED` when disabled with `PackageManager.setComponentEnabledSetting`. Settings writes are committed synchronously before the component changes; do not assume the process survives the component change.
+- **Alias sync:** on app start and after each enabled toggle, set both the share-sheet alias and the Process text alias for each target to `DEFAULT` when enabled or `DISABLED` when disabled with `PackageManager.setComponentEnabledSetting`. Settings writes are committed synchronously before the component changes; do not assume the process survives the component change. The target switch is labelled “Show in share and text menus”.
 - **Reset:** restores the default hosted address and both targets, persists them, and re-syncs aliases.
 - **Settings screen:** one scrollable screen with the hosted-address field and Save/Reset controls, then one card per target (enabled switch, versions field, display-mode selector, option checkboxes), then the app version, a Licenses & notices button, and an unofficial-affiliation disclaimer. Standard labelled controls, with target-specific accessible labels, heading semantics, and validation status announced for screen readers. Card state is rendered from storage rather than restored by view ID, because both cards share a layout; view-state save is disabled on the card subtrees.
 
-## D4 — Share-sheet aliases and intake
+## D4 — Share-sheet and Process text aliases and intake
 
-- Manifest declares two exported `activity-alias` entries targeting `ShareActivity`, each with:
-  - `ACTION_SEND`, category `DEFAULT`, MIME type `text/plain`;
-  - its own fixed label resource;
-  - `android:enabled="true"` by default.
-- `ShareActivity` has no intent filters of its own. Target identity comes from `intent.component?.className` exactly matching `<packageName>` plus the alias class suffix; unknown or missing component finishes without opening a URL.
+- Manifest declares two exported `activity-alias` entries for the share sheet targeting `ShareActivity`, each with `ACTION_SEND`, category `DEFAULT`, MIME type `text/plain`, its fixed label resource, and `android:enabled="true"` by default. It declares two more exported `activity-alias` entries targeting `ShareActivity` for the text-selection menu, each with `ACTION_PROCESS_TEXT`, category `DEFAULT`, MIME type `text/plain`, its fixed label resource (`Lookup` / `Lookup OL`), and `android:enabled="true"`.
+- `ShareActivity` has no intent filters of its own. Target identity comes from `intent.component?.className` exactly matching `<packageName>` plus either alias class suffix (share or Process text); unknown or missing component finishes without opening a URL.
 - Intake extends `step-bible-android`'s share handler with safer text extraction:
-  1. Require `ACTION_SEND` and `type?.startsWith("text/") == true`.
-  2. Read the first non-empty value among `EXTRA_TEXT` (as `CharSequence`), `EXTRA_HTML_TEXT` (as `CharSequence`), the first clip-data item's text, and its `htmlText`. If no text value exists at all, finish silently; an explicitly empty text is processed as empty.
-  3. Replace Unicode space/separator characters (e.g. U+00A0 from `&nbsp;`, U+2028/U+2029 line/paragraph separators, U+0085) with ASCII spaces before and after reducing HTML with `Html.fromHtml(text, Html.FROM_HTML_MODE_COMPACT).toString()` so parser `\s` patterns match.
+  1. For `ACTION_SEND`, require `type?.startsWith("text/") == true` and read the first non-empty value among `EXTRA_TEXT` (as `CharSequence`), `EXTRA_HTML_TEXT` (as `CharSequence`), the first clip-data item's text, and its `htmlText`. If no text value exists at all, finish silently; an explicitly empty text is processed as empty. Replace Unicode space/separator characters (e.g. U+00A0 from `&nbsp;`, U+2028/U+2029 line/paragraph separators, U+0085) with ASCII spaces before and after reducing HTML with `Html.fromHtml(text, Html.FROM_HTML_MODE_COMPACT).toString()` so parser `\s` patterns match.
+  2. For `ACTION_PROCESS_TEXT`, read `EXTRA_PROCESS_TEXT` as a `CharSequence`, normalise Unicode space/separator characters to ASCII spaces, and do not HTML-reduce the selected text. Missing selection finishes silently; an explicitly empty selection is processed as empty. The lookup is read-only: no replacement text is returned and the browser opens as for a share.
+  3. Any other action finishes silently.
   4. Extract references and normalise them (D5). If no reference survives (including empty text), show `No Bible reference found` and finish.
 - No network calls and no UI in `ShareActivity` beyond toast messages.
 
@@ -128,12 +125,12 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
   - URL generation for default and custom versions, option flags, display modes, and reference encoding;
   - base URL normalisation/rejection (including invalid ports) and STEP-marker/response validation with MockWebServer (redirects including fragment final URLs, cancellation, body cap, overall timeout across redirects, meta-tag variants/comments/malformed input);
   - target defaults, validation, and option-flag serialisation.
-- **Robolectric tests:** Settings persistence/reset, persistence across recreation and pause, alias enable/disable sync, notices dialog (including dismissal on destroy), hosted URL IME Done, rotation/destroy cancellation and pending-URL restore, validator failure handling, and `ShareActivity` target selection, `CharSequence`/HTML/clip-data intake (including precedence, `&nbsp;`, Unicode separators, styled HTML extras), exact no-reference toast, and `ACTION_VIEW` URL.
+- **Robolectric tests:** Settings persistence/reset, persistence across recreation and pause, share and Process text alias enable/disable sync and fixed labels, notices dialog (including dismissal on destroy), hosted URL IME Done, rotation/destroy cancellation and pending-URL restore, validator failure handling, and `ShareActivity` target selection for share and Process text aliases, `CharSequence`/HTML/clip-data intake (including precedence, `&nbsp;`, Unicode separators, styled HTML extras), Process text selected-text/empty/missing cases, exact no-reference toast, and `ACTION_VIEW` URL.
 - **Live emulator e2e tests (`app/src/androidTest`, run with `./scripts/run-e2e.sh` or `./gradlew connectedDebugAndroidTest` on an API 34 `google_apis` emulator with Chrome):**
   - Settings defaults, insets applied to content, notices dialog content, disclaimer;
-  - edits persist across Activity relaunch and real PackageManager share-alias enable/disable/query;
+  - edits persist across Activity relaunch and real PackageManager share and Process text alias enable/disable/query;
   - live HTTPS validation of `https://www.stepbible.org/` (network), inline non-HTTPS URL error, reset to defaults;
-  - both share aliases launch Chrome with the expected encoded lookup URL and host (and the live STEP page renders for `Lookup`);
+  - both share aliases and the Process text alias launch Chrome with the expected encoded lookup URL and host (and the live STEP page renders for `Lookup`);
   - no-reference share keeps the app foregrounded without opening a browser.
 - **Live checks performed during development (2026-12-27):** `www.stepbible.org` returned HTTP 200 with `<meta name="step.version" content="26.12.3">`; `HVUG` and `VUGH` lookup URLs returned the same John 3:16 page; Chrome loaded the shared lookup URL on the API 34 emulator. The bundled `step-web` 26.9.3 uses the same query parameters and marker.
 - **Release check:** `testDebugUnitTest` + `scripts/run-e2e.sh` + `lintDebug assembleRelease` (debug-key signed APK) before attaching artifacts to a GitHub release.
@@ -141,7 +138,7 @@ Per-target data: `enabled`, ordered `versions`, set of option flags, `displayMod
 ## Deferred
 
 - Google Play Store submission, production signing/upload keys, store listings, and Play-specific policies.
-- User-created share-sheet entries or custom-named targets beyond the two fixed aliases.
+- User-created entries or custom-named targets beyond the two fixed targets.
 - In-app browser (Custom Tabs) or embedded WebView; bundled STEP server/offline mode.
-- Images, files, multiple items, `ACTION_PROCESS_TEXT`, and a manual lookup screen.
+- Images, files, multiple items, replacing selected text via Process text, and a manual lookup screen.
 - HTTP/self-signed server support and per-version presets.

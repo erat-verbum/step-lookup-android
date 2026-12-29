@@ -1,9 +1,10 @@
 <resources>
     <string name="app_name">STEP Lookup</string>
 
-    <!-- Share-sheet labels (fixed; activity aliases cannot be renamed at runtime). -->
+    <!-- Share-sheet and text-selection labels (fixed; activity aliases cannot be renamed at runtime). -->
     <string name="lookup_standard">Lookup</string>
     <string name="lookup_original">Lookup in Original Languages</string>
+    <string name="lookup_original_short">Lookup OL</string>
 
     <!-- Settings screen -->
     <string name="hosted_section_title">Hosted STEP server</string>
@@ -11,7 +12,7 @@
     <string name="save">Save</string>
     <string name="reset_defaults">Reset to defaults</string>
     <string name="checking_server">Checking server…</string>
-    <string name="target_enabled">Show in share sheet</string>
+    <string name="target_enabled">Show in share and text menus</string>
     <string name="versions_hint">Versions (in order)</string>
     <string name="versions_helper">Comma-separated STEP version IDs; the first is the master version.</string>
     <string name="save_versions">Save versions</string>

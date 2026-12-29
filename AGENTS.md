@@ -15,7 +15,7 @@ These two documents are the source of truth. Read both before changing code and 
 - Keep docs and code in sync. Behaviour changes start in REQUIREMENTS.md; technical decisions and deviations start in SPECIFICATIONS.md, with the reason. Keep existing IDs stable; add new ones instead of renumbering.
 - When code and docs disagree, fix one of them rather than leaving the gap.
 - Reference extraction and parsing in `extractBibleReference` / `parseReference` come from `../step-bible-android`; keep parity except for documented deliberate changes (currently: lowercase book names, the ordinal-prefix guard, and the non-backtracking extraction scanner; see SPECIFICATIONS.md D5), and update the parity tests for any change.
-- Keep the two share-sheet labels static and fixed; Android cannot rename activity aliases at runtime.
+- Keep the share-sheet and Process text labels static and fixed; Android cannot rename activity aliases at runtime.
 - Match the structure, naming, and style of the surrounding code, and keep changes focused.
 
 ## Tests

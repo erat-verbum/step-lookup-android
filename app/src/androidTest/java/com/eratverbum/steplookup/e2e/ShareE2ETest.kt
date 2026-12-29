@@ -56,6 +56,21 @@ class ShareE2ETest {
         return scenario
     }
 
+    private fun processTextFromSettings(
+        alias: String,
+        text: String,
+    ): ActivityScenario<SettingsActivity> {
+        val scenario = ActivityScenario.launch(SettingsActivity::class.java)
+        scenario.onActivity { activity ->
+            val intent = Intent(Intent.ACTION_PROCESS_TEXT)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                .setComponent(ComponentName(context.packageName, "${context.packageName}.$alias"))
+            activity.startActivity(intent)
+        }
+        return scenario
+    }
+
     private fun dismissChromeFirstRunIfNeeded() {
         assertTrue(
             "Default browser (Chrome) did not come to the foreground",
@@ -84,6 +99,34 @@ class ShareE2ETest {
     @Test
     fun standardShareOpensLiveStepPageInDefaultBrowser() {
         val scenario = shareFromSettings("ShareLookupStandard", "John 3:16")
+        try {
+            dismissChromeFirstRunIfNeeded()
+
+            val urlBar = device.wait(
+                Until.findObject(
+                    By.res("com.android.chrome", "url_bar").textContains("reference=John%203%3A16"),
+                ),
+                30_000,
+            )
+            assertNotNull("Browser URL bar should show the lookup URL", urlBar)
+            val shown = urlBar.text.orEmpty()
+            assertTrue(
+                shown,
+                shown.contains("stepbible.org/?q=version=ESV@reference=John%203%3A16"),
+            )
+            assertTrue(shown, shown.contains("options=HVUG&display=INTERLEAVED"))
+            assertNotNull(
+                "Expected the live STEP Bible page to render",
+                device.wait(Until.findObject(By.textContains("For God so loved the world")), 30_000),
+            )
+        } finally {
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun processTextStandardOpensLiveStepPageInDefaultBrowser() {
+        val scenario = processTextFromSettings("ProcessLookupStandard", "John 3:16")
         try {
             dismissChromeFirstRunIfNeeded()
 

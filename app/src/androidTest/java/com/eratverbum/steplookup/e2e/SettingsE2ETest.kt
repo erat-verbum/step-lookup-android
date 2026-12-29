@@ -120,8 +120,10 @@ class SettingsE2ETest {
 
     @Test
     fun editsPersistAcrossRelaunchAndToggleRealShareAlias() {
-        val aliasOriginal = ShareAliases.componentName(context, TargetId.ORIGINAL)
-        val aliasStandard = ShareAliases.componentName(context, TargetId.STANDARD)
+        val shareOriginal = ShareAliases.shareComponentName(context, TargetId.ORIGINAL)
+        val processOriginal = ShareAliases.processTextComponentName(context, TargetId.ORIGINAL)
+        val shareStandard = ShareAliases.shareComponentName(context, TargetId.STANDARD)
+        val processStandard = ShareAliases.processTextComponentName(context, TargetId.STANDARD)
 
         val scenario = ActivityScenario.launch(SettingsActivity::class.java)
         try {
@@ -135,11 +137,15 @@ class SettingsE2ETest {
             onView(inOriginal(R.id.target_enabled)).perform(scrollTo(), click())
 
             waitUntil(5_000) {
-                context.packageManager.getComponentEnabledSetting(aliasOriginal) ==
+                context.packageManager.getComponentEnabledSetting(shareOriginal) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED &&
+                    context.packageManager.getComponentEnabledSetting(processOriginal) ==
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             }
-            assertFalse(resolvedShareAliases().contains(aliasOriginal.className))
-            assertTrue(resolvedShareAliases().contains(aliasStandard.className))
+            assertFalse(resolvedShareAliases().contains(shareOriginal.className))
+            assertFalse(resolvedProcessTextAliases().contains(processOriginal.className))
+            assertTrue(resolvedShareAliases().contains(shareStandard.className))
+            assertTrue(resolvedProcessTextAliases().contains(processStandard.className))
         } finally {
             scenario.close()
         }
@@ -157,7 +163,8 @@ class SettingsE2ETest {
             onView(allOf(withText("Headings"), isDescendantOfA(withId(R.id.target_standard))))
                 .perform(scrollTo()).check(matches(isNotChecked()))
             onView(inOriginal(R.id.target_enabled)).perform(scrollTo()).check(matches(isNotChecked()))
-            assertFalse(resolvedShareAliases().contains(aliasOriginal.className))
+            assertFalse(resolvedShareAliases().contains(shareOriginal.className))
+            assertFalse(resolvedProcessTextAliases().contains(processOriginal.className))
         } finally {
             relaunched.close()
         }
@@ -205,6 +212,14 @@ class SettingsE2ETest {
         val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain")
         return context.packageManager
             .queryIntentActivities(sendIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.name }
+            .filter { it.startsWith(context.packageName) }
+    }
+
+    private fun resolvedProcessTextAliases(): List<String> {
+        val processIntent = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        return context.packageManager
+            .queryIntentActivities(processIntent, PackageManager.MATCH_DEFAULT_ONLY)
             .map { it.activityInfo.name }
             .filter { it.startsWith(context.packageName) }
     }

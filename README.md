@@ -10,6 +10,8 @@ page on a hosted STEP Bible server and opens it in the phone's default browser.
 
 - Adds two fixed entries to Android's share sheet for shared text: **Lookup** and
   **Lookup in Original Languages**.
+- Adds two fixed entries to Android's text-selection Process text menu: **Lookup** and
+  **Lookup OL**.
 - Opens the corresponding hosted STEP Bible lookup URL in the user's default browser.
 - Opens a Settings screen from the launcher to configure:
   - the hosted STEP server address (default `https://www.stepbible.org/`, HTTPS only, validated
@@ -24,8 +26,8 @@ Default lookup targets:
 | Lookup | `ESV` | Headings, Verse numbers, Hebrew vowels, Greek accents (`HVUG`) | `INTERLEAVED` | Yes |
 | Lookup in Original Languages | `ESV`, `SBLG`, `THOT` | same (`HVUG`) | `INTERLEAVED` | Yes |
 
-Share-sheet entries are fixed by Android's activity-alias model; their labels cannot be renamed
-at runtime. Only the two labels above are declared.
+Share-sheet and Process text entries are fixed by Android's activity-alias model; their labels
+cannot be renamed at runtime. The four labels above are the only declared entries.
 
 ## Requirements
 
@@ -51,7 +53,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Typical use: share a Bible reference (for example `John 3:16`) from any app's share sheet and
-pick **Lookup** or **Lookup in Original Languages**. If no reference is found the app shows
+pick **Lookup** or **Lookup in Original Languages**, or select text and use **Lookup** /
+**Lookup OL** in the Process text menu. If no reference is found the app shows
 `No Bible reference found` and does not open the browser.
 
 ## Tests
@@ -73,9 +76,9 @@ The instrumentation suite in `app/src/androidTest` runs against a real Android e
 real Android framework (PackageManager, ActivityManager, default browser, live HTTPS):
 
 - settings defaults, system-bar insets, notices dialog, and disclaimer;
-- edits persisting across relaunch, with real share-alias component enable/disable;
+- edits persisting across relaunch, with real share and Process text alias enable/disable;
 - live HTTPS validation against `https://www.stepbible.org/`, inline URL errors, and reset;
-- share aliases opening the live STEP page in Chrome with the expected encoded URL;
+- share and Process text aliases opening the live STEP page in Chrome with the expected encoded URL;
 - no-reference shares leaving the app in the foreground without opening a browser.
 
 Start an emulator (or let the script start `AVD_NAME`) and run:
@@ -137,8 +140,11 @@ Run everything together with:
   certificates may fail validation. Redirects are followed (up to 5, HTTPS only) and the final
   validated base URL is saved; validation has a 20 s overall call timeout across redirects.
 - Sharing requires plain, styled, or HTML text in `EXTRA_TEXT`/`EXTRA_HTML_TEXT` or the first
-  clip-data item. HTML non-breaking and other Unicode spaces/separators are normalised before
-  parsing. Empty shared text shows `No Bible reference found`; absent text finishes silently.
+  clip-data item; Process text uses `EXTRA_PROCESS_TEXT` and does not replace the selected text.
+  HTML non-breaking and other Unicode spaces/separators are normalised before parsing. Empty
+  shared text shows `No Bible reference found`; absent text finishes silently.
+- Process text entries appear only in apps whose text-selection menu supports standard Android
+  Process text actions; some custom selection menus may only offer Share.
 - No embedded browser or offline STEP data: the device needs a browser and internet access for
   the default hosted server.
 - Not submitted to Google Play; no production signing, Play listing, or Play-specific target API
@@ -152,7 +158,7 @@ Run everything together with:
   building and encoding.
 - `app/src/main/java/com/eratverbum/steplookup/net/` — hosted URL normalisation and validation.
 - `app/src/main/java/com/eratverbum/steplookup/settings/` — Settings screen and storage.
-- `app/src/main/java/com/eratverbum/steplookup/sharing/` — share-sheet aliases and `ShareActivity`.
+- `app/src/main/java/com/eratverbum/steplookup/sharing/` — share/Process text aliases and `ShareActivity`.
 - `app/src/androidTest/` — live emulator end-to-end tests.
 - `scripts/run-e2e.sh` — emulator + instrumentation test runner.
 

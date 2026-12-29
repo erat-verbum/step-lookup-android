@@ -137,8 +137,18 @@ class SettingsActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun componentState(id: TargetId): Int =
-        context.packageManager.getComponentEnabledSetting(ShareAliases.componentName(context, id))
+    private fun componentState(id: TargetId): Int {
+        val state = context.packageManager.getComponentEnabledSetting(
+            ShareAliases.shareComponentName(context, id),
+        )
+        assertEquals(
+            state,
+            context.packageManager.getComponentEnabledSetting(
+                ShareAliases.processTextComponentName(context, id),
+            ),
+        )
+        return state
+    }
 
     @Test
     fun themeUsesStepBibleTealPalette() {
@@ -218,7 +228,7 @@ class SettingsActivityTest {
             )
             assertTrue(enabledSwitch(activity, id).isChecked)
             assertEquals(
-                "$title: Show in share sheet",
+                "$title: Show in share and text menus",
                 enabledSwitch(activity, id).contentDescription?.toString(),
             )
             assertEquals(defaults.versions.joinToString(", "), versionsInput(activity, id).text.toString())

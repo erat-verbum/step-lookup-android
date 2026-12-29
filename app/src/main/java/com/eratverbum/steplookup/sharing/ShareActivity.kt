@@ -28,21 +28,15 @@ class ShareActivity : Activity() {
 
     private fun handleShare(intent: Intent) {
         val targetId = ShareAliases.targetFor(this, intent.component?.className) ?: return
-        if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
-        val extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-        val extraHtml = intent.getCharSequenceExtra(Intent.EXTRA_HTML_TEXT)?.toString()
-        val clipItem = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-        val clipText = clipItem?.text?.toString()
-        val clipHtml = clipItem?.htmlText
-        val sharedText = listOf(extraText, extraHtml, clipText, clipHtml)
-            .firstOrNull { !it.isNullOrEmpty() }
-            ?: extraText ?: extraHtml ?: clipText ?: clipHtml
-            ?: return
-        val plainText = Html.fromHtml(
-            sharedText.replace(UNICODE_SPACES, " "),
-            Html.FROM_HTML_MODE_COMPACT,
-        ).toString().replace(UNICODE_SPACES, " ")
-        val refs = extractBibleReference(plainText)
+        val normalizedText = when (intent.action) {
+            Intent.ACTION_SEND -> sharedSendText(intent)?.let(::normalizeSpaces)?.let {
+                Html.fromHtml(it, Html.FROM_HTML_MODE_COMPACT).toString().replace(UNICODE_SPACES, " ")
+            }
+            Intent.ACTION_PROCESS_TEXT ->
+                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.let(::normalizeSpaces)
+            else -> null
+        } ?: return
+        val refs = extractBibleReference(normalizedText)
         if (refs.isEmpty()) {
             toast(R.string.no_reference)
             return
@@ -60,6 +54,20 @@ class ShareActivity : Activity() {
             toast(R.string.no_browser)
         }
     }
+
+    private fun sharedSendText(intent: Intent): String? {
+        if (intent.type?.startsWith("text/") != true) return null
+        val extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        val extraHtml = intent.getCharSequenceExtra(Intent.EXTRA_HTML_TEXT)?.toString()
+        val clipItem = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        val clipText = clipItem?.text?.toString()
+        val clipHtml = clipItem?.htmlText
+        return listOf(extraText, extraHtml, clipText, clipHtml)
+            .firstOrNull { !it.isNullOrEmpty() }
+            ?: extraText ?: extraHtml ?: clipText ?: clipHtml
+    }
+
+    private fun normalizeSpaces(text: String): String = text.replace(UNICODE_SPACES, " ")
 
     private fun toast(@StringRes res: Int) {
         Toast.makeText(this, res, Toast.LENGTH_SHORT).show()
